@@ -20,6 +20,10 @@
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; }
   body {
     background: radial-gradient(circle at center, #18181b 0%, #09090b 100%);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
     color: var(--text);
     min-height: 100vh;
     display: flex;
@@ -28,6 +32,180 @@
     justify-content: center;
     padding: 16px;
     user-select: none;
+  }
+  .game-container {
+    width: 100%;
+    max-width: 820px;
+    background: rgba(23, 24, 28, 0.94);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+    transition: transform 0.08s;
+  }
+  /* 主頁面樣式 */
+  .main-menu {
+    width: 100%;
+    max-width: 520px;
+    background: rgba(23, 24, 28, 0.94);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px 24px;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.85);
+    text-align: center;
+  }
+  .menu-title {
+    font-size: 1.9rem;
+    font-weight: 900;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-shadow: 0 0 18px rgba(245, 158, 11, 0.35);
+    margin-bottom: 6px;
+  }
+  .menu-subtitle {
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-bottom: 28px;
+    letter-spacing: 1px;
+  }
+  .menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .menu-btn {
+    width: 100%;
+    padding: 16px;
+    font-size: 1.08rem;
+    font-weight: bold;
+    border-radius: 10px;
+    border: 1px solid #3f3f46;
+    background: #1e2026;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: all 0.18s;
+  }
+  .menu-btn:hover {
+    border-color: var(--accent);
+    background: #272a33;
+    transform: translateY(-2px);
+  }
+  .menu-btn.primary {
+    background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+    border-color: #f59e0b;
+    color: #fff;
+  }
+  .menu-btn.primary:hover {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  }
+  .menu-notice {
+    margin-top: 16px;
+    min-height: 22px;
+    font-size: 0.86rem;
+    color: #fbbf24;
+  }
+  /* 設定彈窗樣式 */
+  .settings-card {
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 560px;
+    width: 100%;
+    max-height: 88vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+  }
+  .setting-group {
+    background: #111215;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+    text-align: left;
+  }
+  .setting-label {
+    font-size: 0.92rem;
+    font-weight: bold;
+    color: var(--text);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .vol-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .vol-btn {
+    padding: 10px;
+    font-size: 0.9rem;
+    background: #1e2026;
+    color: var(--muted);
+    border: 1px solid #3f3f46;
+    border-radius: 6px;
+  }
+  .vol-btn.active {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+  }
+  .file-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .file-input-hidden { display: none; }
+  .small-btn {
+    padding: 8px 12px;
+    font-size: 0.84rem;
+    background: #27272a;
+    color: var(--text);
+    border: 1px solid #3f3f46;
+    border-radius: 6px;
+  }
+  .small-btn:hover { border-color: var(--accent); }
+  .item-icon-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .item-icon-row {
+    background: #18191f;
+    border: 1px solid #2e313a;
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.84rem;
+  }
+  .item-preview-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .custom-icon-img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    border-radius: 3px;
+    vertical-align: middle;
+  }
+  .item-icon {
+    font-size: 1.15rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
   }
   .game-container {
     width: 100%;
@@ -316,15 +494,32 @@
   @media (max-width: 600px) {
     .items-grid { grid-template-columns: repeat(4, 1fr); }
     .steal-choices { grid-template-columns: 1fr; }
+    .item-icon-list { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
 
-<div class="game-container" id="gameBox">
+<!-- 主頁面選單 -->
+<div class="main-menu" id="mainMenu">
+  <div class="menu-title">BUCKSHOT ROULETTE</div>
+  <div class="menu-subtitle">惡魔輪盤・離線對決版</div>
+  <div class="menu-buttons">
+    <button class="menu-btn primary" onclick="enterSinglePlayer()">🧑 單人模式</button>
+    <button class="menu-btn" onclick="openSettings()">⚙️ 設定</button>
+  </div>
+  <div class="menu-notice" id="menuNotice"></div>
+</div>
+
+<!-- 單人遊戲主畫面（預設隱藏，點選單人模式後進入） -->
+<div class="game-container" id="gameBox" style="display:none;">
   <div class="header">
-    <h1>BUCKSHOT ROULETTE</h1>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <button class="audio-toggle" onclick="returnToMenu()" style="background:#27272a; border-color:#3f3f46;">🏠 主頁面</button>
+      <h1>BUCKSHOT ROULETTE</h1>
+    </div>
     <div class="header-right">
+      <button class="audio-toggle" onclick="openSettings()">⚙️ 設定</button>
       <button class="audio-toggle" id="btnAudio" onclick="toggleAudio()">🔊 音效：開 (3x)</button>
       <div class="round-badge" id="roundInfo">第 1 局 | 生命上限: 3</div>
     </div>
@@ -380,18 +575,76 @@
   </div>
 </div>
 
+<!-- 遊戲設定彈窗 -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="settings-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+      <div class="modal-title" style="margin-bottom:0;">⚙️ 遊戲設定</div>
+      <button class="small-btn" onclick="returnToMenuFromSettings()" style="background:#27272a; border-color:#3f3f46;">🏠 主頁面</button>
+    </div>
+    <div class="modal-sub">自訂背景圖片、道具圖標與遊戲聲音大小（即時生效）</div>
+
+    <!-- 遊戲聲音大小 (3~1，預設3) -->
+    <div class="setting-group">
+      <div class="setting-label">
+        <span>🔊 遊戲聲音大小</span>
+        <span id="volCurrentLabel" style="color:var(--accent); font-size:0.84rem;">目前：3 級（最大）</span>
+      </div>
+      <div class="vol-options">
+        <button class="vol-btn" id="volBtn1" onclick="setVolumeLevel(1)">1 級（小）</button>
+        <button class="vol-btn" id="volBtn2" onclick="setVolumeLevel(2)">2 級（中）</button>
+        <button class="vol-btn active" id="volBtn3" onclick="setVolumeLevel(3)">3 級（預設）</button>
+      </div>
+    </div>
+
+    <!-- 上傳背景圖片 -->
+    <div class="setting-group">
+      <div class="setting-label">
+        <span>🖼️ 背景圖片</span>
+        <span id="bgStatusLabel" style="color:var(--muted); font-size:0.8rem;">預設深色背景</span>
+      </div>
+      <div class="file-row">
+        <input type="file" id="bgFileInput" class="file-input-hidden" accept="image/*" onchange="handleBgUpload(event)">
+        <button class="small-btn" onclick="document.getElementById('bgFileInput').click()">📁 上傳背景圖片</button>
+        <button class="small-btn" onclick="resetBgImage()">恢復預設背景</button>
+      </div>
+    </div>
+
+    <!-- 上傳道具圖標 -->
+    <div class="setting-group">
+      <div class="setting-label">
+        <span>🎒 自訂道具圖標</span>
+        <button class="small-btn" style="padding:4px 8px; font-size:0.76rem;" onclick="resetAllItemIcons()">全部恢復預設</button>
+      </div>
+      <div class="item-icon-list" id="itemIconSettingsList"></div>
+    </div>
+
+    <button class="steal-cancel" style="background:var(--accent); color:#000;" onclick="closeSettings()">完成並關閉</button>
+  </div>
+</div>
+
 <script>
 const ITEMS_DEF = {
-  glass:      { name: "放大鏡",   icon: "🔍", desc: "偷看當前槍膛內的子彈（受反轉器順序影響，顯示實彈打出就必定是實彈）。" },
-  saw:        { name: "手鋸",     icon: "🪚", desc: "鋸短槍管，下一發實彈造成 2 點傷害。" },
-  cig:        { name: "香菸",     icon: "🚬", desc: "吸一口，回復 1 點生命值（第 3 局自身血量 ≤ 2 時仍可使用但不可回血）。" },
-  beer:       { name: "啤酒",     icon: "🍺", desc: "直接退掉當前槍膛內的一發子彈。" },
-  cuffs:      { name: "手銬",     icon: "⛓️", desc: "拷住對手，跳過對手的下一個回合。" },
-  phone:      { name: "電話",     icon: "📞", desc: "僅自己可見：告知初始總彈藥原排序中某發（含初始編號與虛實），不受反轉器影響。" },
-  inverter:   { name: "反轉器",   icon: "🔄", desc: "將當前尚未打出的所有子彈順序前後顛倒。" },
-  adrenaline: { name: "腎上腺素", icon: "💉", desc: "指定拿取對手一個道具（不能是腎上腺素）放入道具欄，不會立即使用。" }
+  glass:      { name: "放大鏡",   icon: "🔍", customImg: null, desc: "偷看當前槍膛內的子彈（受反轉器順序影響，顯示實彈打出就必定是實彈）。" },
+  saw:        { name: "手鋸",     icon: "🪚", customImg: null, desc: "鋸短槍管，下一發實彈造成 2 點傷害。" },
+  cig:        { name: "香菸",     icon: "🚬", customImg: null, desc: "吸一口，回復 1 點生命值（第 3 局自身血量 ≤ 2 時仍可使用但不可回血）。" },
+  beer:       { name: "啤酒",     icon: "🍺", customImg: null, desc: "直接退掉當前槍膛內的一發子彈。" },
+  cuffs:      { name: "手銬",     icon: "⛓️", customImg: null, desc: "拷住對手，跳過對手的下一個回合。" },
+  phone:      { name: "電話",     icon: "📞", customImg: null, desc: "僅自己可見：告知初始總彈藥原排序中某發（含初始編號與虛實），不受反轉器影響。" },
+  inverter:   { name: "反轉器",   icon: "🔄", customImg: null, desc: "將當前尚未打出的所有子彈順序前後顛倒。" },
+  adrenaline: { name: "腎上腺素", icon: "💉", customImg: null, desc: "指定拿取對手一個道具（不能是腎上腺素）放入道具欄，不會立即使用。" }
 };
 const ITEM_KEYS = Object.keys(ITEMS_DEF);
+
+// 取得道具圖標 HTML（若有上傳自訂圖片則優先顯示圖片，否則顯示預設 Emoji）
+function getItemIconHtml(key) {
+  const def = ITEMS_DEF[key];
+  if (!def) return "";
+  if (def.customImg) {
+    return '<img src="' + def.customImg + '" alt="' + def.name + '" class="custom-icon-img">';
+  }
+  return def.icon;
+}
 
 let state = {
   round: 1,
@@ -688,15 +941,171 @@ function toggleAudio() {
   SFX.enabled = !SFX.enabled;
   if (SFX.enabled) {
     SFX.ensureContext();
-    SFX.startHeartbeatLoop();
+    if (document.getElementById("gameBox").style.display !== "none") {
+      SFX.startHeartbeatLoop();
+    }
   } else {
     if (SFX.masterGain) SFX.masterGain.gain.value = 0;
     SFX.stopHeartbeatLoop();
   }
+  updateAudioButtonText();
+}
+
+function updateAudioButtonText() {
   const btn = document.getElementById("btnAudio");
   if (btn) {
-    btn.textContent = SFX.enabled ? "🔊 音效：開 (3x)" : "🔇 音效：關";
+    const level = Math.round(SFX.volumeMultiplier);
+    btn.textContent = SFX.enabled ? ("🔊 音效：開 (" + level + "x)") : "🔇 音效：關";
     btn.classList.toggle("muted", !SFX.enabled);
+  }
+}
+
+// --- 主選單與設定邏輯 ---
+function enterSinglePlayer() {
+  document.getElementById("mainMenu").style.display = "none";
+  document.getElementById("gameBox").style.display = "block";
+  initGame();
+}
+
+function returnToMenu() {
+  SFX.stopHeartbeatLoop();
+  state.gameOver = true;
+  document.getElementById("stealModal").classList.remove("active");
+  document.getElementById("settingsModal").classList.remove("active");
+  document.getElementById("gameBox").style.display = "none";
+  document.getElementById("mainMenu").style.display = "block";
+}
+
+function returnToMenuFromSettings() {
+  document.getElementById("settingsModal").classList.remove("active");
+  returnToMenu();
+}
+
+function openSettings() {
+  renderItemIconSettings();
+  document.getElementById("settingsModal").classList.add("active");
+}
+
+function closeSettings() {
+  document.getElementById("settingsModal").classList.remove("active");
+  if (document.getElementById("gameBox").style.display !== "none") {
+    renderUI(false);
+  }
+}
+
+function setVolumeLevel(level) {
+  const clamped = Math.max(1, Math.min(3, level));
+  SFX.volumeMultiplier = clamped;
+  if (SFX.masterGain && SFX.enabled) {
+    SFX.masterGain.gain.value = clamped;
+  }
+  for (let i = 1; i <= 3; i++) {
+    const b = document.getElementById("volBtn" + i);
+    if (b) b.classList.toggle("active", i === clamped);
+  }
+  const labels = { 1: "目前：1 級（小）", 2: "目前：2 級（中）", 3: "目前：3 級（預設）" };
+  document.getElementById("volCurrentLabel").textContent = labels[clamped];
+  updateAudioButtonText();
+  SFX.ensureContext();
+  SFX.playBlankShot();
+}
+
+function handleBgUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    document.body.style.backgroundImage = 'url("' + e.target.result + '")';
+    document.getElementById("bgStatusLabel").textContent = "已套用：" + file.name;
+  };
+  reader.readAsDataURL(file);
+  event.target.value = "";
+}
+
+function resetBgImage() {
+  document.body.style.backgroundImage = "";
+  document.getElementById("bgStatusLabel").textContent = "預設深色背景";
+}
+
+function renderItemIconSettings() {
+  const listEl = document.getElementById("itemIconSettingsList");
+  listEl.innerHTML = "";
+  for (let i = 0; i < ITEM_KEYS.length; i++) {
+    const key = ITEM_KEYS[i];
+    const def = ITEMS_DEF[key];
+    const row = document.createElement("div");
+    row.className = "item-icon-row";
+
+    const preview = document.createElement("div");
+    preview.className = "item-preview-box";
+    preview.innerHTML = '<span class="item-icon">' + getItemIconHtml(key) + '</span><span>' + def.name + '</span>';
+
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.gap = "4px";
+
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.className = "file-input-hidden";
+    input.onchange = (function(k) {
+      return function(ev) {
+        const f = ev.target.files && ev.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = function(loadEv) {
+          ITEMS_DEF[k].customImg = loadEv.target.result;
+          renderItemIconSettings();
+          if (document.getElementById("gameBox").style.display !== "none") {
+            renderUI(false);
+          }
+        };
+        r.readAsDataURL(f);
+        ev.target.value = "";
+      };
+    })(key);
+
+    const uploadBtn = document.createElement("button");
+    uploadBtn.className = "small-btn";
+    uploadBtn.style.padding = "4px 8px";
+    uploadBtn.style.fontSize = "0.76rem";
+    uploadBtn.textContent = "上傳";
+    uploadBtn.onclick = function() { input.click(); };
+
+    actions.appendChild(input);
+    actions.appendChild(uploadBtn);
+
+    if (def.customImg) {
+      const resetBtn = document.createElement("button");
+      resetBtn.className = "small-btn";
+      resetBtn.style.padding = "4px 7px";
+      resetBtn.style.fontSize = "0.76rem";
+      resetBtn.textContent = "還原";
+      resetBtn.onclick = (function(k) {
+        return function() {
+          ITEMS_DEF[k].customImg = null;
+          renderItemIconSettings();
+          if (document.getElementById("gameBox").style.display !== "none") {
+            renderUI(false);
+          }
+        };
+      })(key);
+      actions.appendChild(resetBtn);
+    }
+
+    row.appendChild(preview);
+    row.appendChild(actions);
+    listEl.appendChild(row);
+  }
+}
+
+function resetAllItemIcons() {
+  for (let i = 0; i < ITEM_KEYS.length; i++) {
+    ITEMS_DEF[ITEM_KEYS[i]].customImg = null;
+  }
+  renderItemIconSettings();
+  if (document.getElementById("gameBox").style.display !== "none") {
+    renderUI(false);
   }
 }
 
@@ -884,7 +1293,7 @@ function renderItems(elId, items, isPlayer) {
       const def = ITEMS_DEF[key];
       const locked = !isPlayer || state.busy || state.turn !== 'player' || state.gameOver;
       slot.className = "item-slot" + (locked ? " disabled" : "");
-      slot.innerHTML = '<span class="item-icon">' + def.icon + '</span><span>' + def.name + '</span>';
+      slot.innerHTML = '<span class="item-icon">' + getItemIconHtml(key) + '</span><span>' + def.name + '</span>';
       if (isPlayer) {
         (function(idx, itemDef) {
           slot.onmouseenter = function() {
@@ -930,7 +1339,7 @@ function openAdrenalineModal(adrenalineIdx) {
     const def = ITEMS_DEF[key];
     const btn = document.createElement("button");
     btn.className = "steal-btn";
-    btn.innerHTML = '<span>' + def.icon + '</span><span>' + def.name + '</span>';
+    btn.innerHTML = '<span class="item-icon">' + getItemIconHtml(key) + '</span><span>' + def.name + '</span>';
     btn.onclick = function() {
       confirmPlayerAdrenalineTarget(targetIdx);
     };
@@ -981,7 +1390,7 @@ function confirmPlayerAdrenalineTarget(targetDealerIdx) {
   state.playerItems.push(stolenKey);
 
   const stolenDef = ITEMS_DEF[stolenKey];
-  log('💉 你使用了腎上腺素，指定拿取了莊家的【' + stolenDef.icon + ' ' + stolenDef.name + '】並放入道具欄。', "log-item");
+  log('💉 你使用了腎上腺素，指定拿取了莊家的【' + getItemIconHtml(stolenKey) + ' ' + stolenDef.name + '】並放入道具欄。', "log-item");
   renderUI(false);
 }
 
@@ -1129,7 +1538,7 @@ function applyItem(user, key) {
       } else {
         ownItems.push(stolenKey);
         const stolenDef = ITEMS_DEF[stolenKey];
-        log("💉 " + who + "使用了腎上腺素，指定拿取了" + opp + "的【" + stolenDef.icon + " " + stolenDef.name + "】並放入道具欄。", "log-item");
+        log("💉 " + who + "使用了腎上腺素，指定拿取了" + opp + "的【" + getItemIconHtml(stolenKey) + " " + stolenDef.name + "】並放入道具欄。", "log-item");
       }
     }
   }
@@ -1351,8 +1760,6 @@ function dealerTurn() {
 
   fireShot('dealer', target);
 }
-
-initGame();
 </script>
 </body>
 </html>
