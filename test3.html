@@ -1,0 +1,292 @@
+<!-- ... existing code ... -->
+const ITEMS_DEF = {
+  glass:      { name: "放大鏡",   icon: "🔍", desc: "偷看當前槍膛內的子彈是實彈還是空包彈。" },
+  saw:        { name: "手鋸",     icon: "🪚", desc: "鋸短槍管，下一發實彈造成 2 點傷害。" },
+  cig:        { name: "香菸",     icon: "🚬", desc: "吸一口，回復 1 點生命值（第 3 局自身血量 ≤ 2 時仍可使用但不可回血）。" },
+  beer:       { name: "啤酒",     icon: "🍺", desc: "直接退掉當前槍膛內的一發子彈。" },
+  cuffs:      { name: "手銬",     icon: "⛓️", desc: "拷住對手，跳過對手的下一個回合。" },
+  phone:      { name: "電話",     icon: "📞", desc: "僅自己可見：告知初始總彈藥原排序中某發（含初始編號與虛實），不受反轉器影響。" },
+  inverter:   { name: "反轉器",   icon: "🔄", desc: "將當前尚未打出的所有子彈順序前後顛倒。" },
+  adrenaline: { name: "腎上腺素", icon: "💉", desc: "指定拿取對手一個道具（不能是腎上腺素）放入道具欄，不會立即使用。" }
+};
+const ITEM_KEYS = Object.keys(ITEMS_DEF);
+// ... existing code ... -->
+function loadMagazine() {
+  state.busy = true;
+  state.sawActive = false;
+  state.dealerKnownShell = null;
+  state.dealerCuffedTurns = 0;
+  state.playerCuffedTurns = 0;
+
+  let total;
+  let liveCount;
+  let blankCount;
+
+  if (state.round === 1) {
+    total = 3;
+    liveCount = Math.random() < 0.5 ? 1 : 2;
+    blankCount = total - liveCount;
+  } else {
+    total = Math.floor(Math.random() * 5) + 4;
+    liveCount = Math.max(1, Math.min(total - 1, Math.round(total * (0.35 + Math.random() * 0.3))));
+    blankCount = total - liveCount;
+  }
+
+  const shells = Array(liveCount).fill(true).concat(Array(blankCount).fill(false));
+  for (let i = shells.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = shells[i];
+    shells[i] = shells[j];
+    shells[j] = tmp;
+  }
+
+  // 每發子彈帶有固定原排序編號（1 ~ total）與其原始虛實，不受反轉器影響
+  const shellObjects = shells.map(function(isLive, idx) {
+    return {
+      origIndex: idx + 1,
+      isLive: isLive
+    };
+  });
+
+  state.magazine = shellObjects.slice();
+  state.fullMagazine = shellObjects.slice();
+
+  const itemCount = state.round === 1 ? 2 : (state.round === 2 ? 3 : 4);
+  for (let i = 0; i < itemCount; i++) {
+    if (state.playerItems.length < 8) state.playerItems.push(drawRandomItemKey());
+    if (state.dealerItems.length < 8) state.dealerItems.push(drawRandomItemKey());
+  }
+
+  const starterName = state.turn === 'player' ? "你" : "莊家";
+  log('裝填新彈匣：共 ' + total + ' 發（<span class="log-live">' + liveCount + ' 實彈</span> / <span class="log-blank">' + blankCount + ' 空包彈</span>），雙方獲得 ' + itemCount + ' 個道具。本輪由' + starterName + '先手。', "log-sys");
+  SFX.playRack();
+
+  renderUI(true);
+  document.getElementById("shellHint").textContent = "記住實彈與空包彈的數量！";
+
+  setTimeout(function() {
+    state.busy = false;
+    renderUI(false);
+    document.getElementById("shellHint").textContent = "剩餘子彈：" + state.magazine.length + " 發";
+    if (state.turn === 'dealer' && !state.gameOver) {
+      setTimeout(dealerTurn, 800);
+    }
+  }, 2200);
+}
+// ... existing code ... -->
+  const shellsDiv = document.getElementById("shellsDisplay");
+  shellsDiv.innerHTML = "";
+  if (revealAll) {
+    const sorted = state.magazine.slice().sort(function(a, b) { return (b.isLive ? 1 : 0) - (a.isLive ? 1 : 0); });
+    for (let i = 0; i < sorted.length; i++) {
+      const s = document.createElement("div");
+      s.className = "shell " + (sorted[i].isLive ? "live" : "blank");
+      shellsDiv.appendChild(s);
+    }
+  } else {
+    for (let i = 0; i < state.magazine.length; i++) {
+      const s = document.createElement("div");
+      s.className = "shell unknown";
+      shellsDiv.appendChild(s);
+    }
+    document.getElementById("shellHint").textContent = "彈匣剩餘：" + state.magazine.length + " 發";
+  }
+// ... existing code ... -->
+function chooseDealerAdrenalineTarget() {
+  const liveCount = state.magazine.filter(function(x) { return x.isLive; }).length;
+  const total = state.magazine.length;
+  const probLive = state.dealerKnownShell !== null ? (state.dealerKnownShell ? 1 : 0) : (total > 0 ? liveCount / total : 0);
+
+  const priority = [];
+  if (state.dealerHp < state.maxHp && canHealHp(state.dealerHp)) priority.push('cig');
+  if (state.playerCuffedTurns === 0 && total >= 2) priority.push('cuffs');
+  if (!state.sawActive && probLive >= 0.65) priority.push('saw');
+  if (state.dealerKnownShell === false && total > 1) priority.push('inverter');
+  if (state.dealerKnownShell === null && total > 1 && liveCount / total === 0.5) priority.push('beer');
+  if (state.dealerKnownShell === null && liveCount > 0 && liveCount < total) priority.push('glass');
+  if (state.dealerKnownShell === null && total > 1) priority.push('phone');
+  priority.push('cig', 'cuffs', 'saw', 'beer', 'glass', 'phone', 'inverter');
+
+  for (let p = 0; p < priority.length; p++) {
+    const key = priority[p];
+    const idx = state.playerItems.indexOf(key);
+    if (idx !== -1 && key !== 'adrenaline') {
+      return state.playerItems.splice(idx, 1)[0];
+    }
+  }
+
+  for (let i = 0; i < state.playerItems.length; i++) {
+    if (state.playerItems[i] !== 'adrenaline') {
+      return state.playerItems.splice(i, 1)[0];
+    }
+  }
+  return null;
+}
+// ... existing code ... -->
+function applyItem(user, key) {
+  const who = user === 'player' ? "你" : "莊家";
+  const opp = user === 'player' ? "莊家" : "你";
+  if (key === 'glass') {
+    const current = state.magazine[0].isLive;
+    if (user === 'player') {
+      const tag = current ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
+      log('🔍 你使用了放大鏡：當前彈膛內是 【' + tag + '】！', "log-item");
+    } else {
+      state.dealerKnownShell = current;
+      log("🔍 莊家使用了放大鏡偷看了彈膛...", "log-item");
+    }
+  } else if (key === 'saw') {
+    state.sawActive = true;
+    log("🪚 " + who + "鋸短了槍管！下一發實彈將造成 2 點傷害。", "log-item");
+  } else if (key === 'cig') {
+    const curHp = user === 'player' ? state.playerHp : state.dealerHp;
+    if (!canHealHp(curHp)) {
+      log("🚬 " + who + "抽了一根菸，但第 3 局自身血量 ≤ 2 點時無法回血！", "log-item");
+    } else {
+      if (user === 'player') state.playerHp = Math.min(state.maxHp, state.playerHp + 1);
+      else state.dealerHp = Math.min(state.maxHp, state.dealerHp + 1);
+      log("🚬 " + who + "抽了一根菸，回復 1 點生命值。", "log-item");
+    }
+  } else if (key === 'beer') {
+    const ejected = state.magazine.shift();
+    state.dealerKnownShell = null;
+    SFX.playRack();
+    const tag = ejected.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
+    log('🍺 ' + who + '喝下啤酒並拉動護木，退掉了一發 【' + tag + '】！', "log-item");
+    if (checkMagazineEmpty()) return;
+  } else if (key === 'cuffs') {
+    if (user === 'player') state.dealerCuffedTurns = 1;
+    else state.playerCuffedTurns = 1;
+    log("⛓️ " + who + "使用了手銬，對手下回合將被跳過！", "log-item");
+  } else if (key === 'phone') {
+    const totalFull = state.fullMagazine.length;
+    if (totalFull > 0) {
+      // 依照原本總彈藥量判定第 ? 發（不受反轉器影響，讀取初始排序 fullMagazine）
+      const randIdx = Math.floor(Math.random() * totalFull);
+      const targetShell = state.fullMagazine[randIdx];
+      if (user === 'player') {
+        const shellLabel = targetShell.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
+        log('📞 你拿起電話（僅你可見）：第 ' + targetShell.origIndex + ' 發子彈是 【' + shellLabel + '】！', "log-item");
+      } else {
+        // 若莊家聽到的原排序編號剛好是目前槍膛最前面那一發，則莊家知道當前槍膛虛實
+        if (state.magazine.length > 0 && state.magazine[0].origIndex === targetShell.origIndex) {
+          state.dealerKnownShell = targetShell.isLive;
+        }
+        log("📞 莊家拿起電話聽了一下...", "log-item");
+      }
+    }
+  } else if (key === 'inverter') {
+    if (state.magazine.length > 0) {
+      // 反轉器將目前尚未打出的子彈順序完全顛倒
+      state.magazine.reverse();
+      // 順序顛倒後，原本已知的第一發已被換到最後，重置莊家對當前槍膛的已知狀態
+      state.dealerKnownShell = null;
+      SFX.playRack();
+      log("🔄 " + who + "使用了反轉器，尚未打出的子彈順序已前後顛倒！", "log-item");
+    }
+  } else if (key === 'adrenaline') {
+    const ownItems = user === 'player' ? state.playerItems : state.dealerItems;
+    if (ownItems.length >= 8) {
+      log("💉 " + who + "想使用腎上腺素，但道具欄已滿（上限 8 個）。", "log-sys");
+    } else {
+      const stolenKey = chooseDealerAdrenalineTarget();
+      if (!stolenKey) {
+        log("💉 " + who + "使用了腎上腺素，但" + opp + "沒有可偷取的非腎上腺素道具。", "log-sys");
+      } else {
+        ownItems.push(stolenKey);
+        const stolenDef = ITEMS_DEF[stolenKey];
+        log("💉 " + who + "使用了腎上腺素，指定拿取了" + opp + "的【" + stolenDef.icon + " " + stolenDef.name + "】並放入道具欄。", "log-item");
+      }
+    }
+  }
+  renderUI(false);
+}
+// ... existing code ... -->
+function fireShot(shooter, target) {
+  state.busy = true;
+  renderUI(false);
+
+  const shellObj = state.magazine.shift();
+  const isLive = shellObj.isLive;
+  state.dealerKnownShell = null;
+  const wasSawed = state.sawActive;
+  const dmg = isLive ? (wasSawed ? 2 : 1) : 0;
+  state.sawActive = false;
+// ... existing code ... -->
+function dealerTurn() {
+  if (state.gameOver || state.turn !== 'dealer') return;
+  state.busy = true;
+  renderUI(false);
+
+  const liveCount = state.magazine.filter(function(x) { return x.isLive; }).length;
+  const total = state.magazine.length;
+
+  const cigIdx = state.dealerItems.indexOf('cig');
+  if (cigIdx !== -1 && state.dealerHp < state.maxHp && canHealHp(state.dealerHp)) {
+    state.dealerItems.splice(cigIdx, 1);
+    applyItem('dealer', 'cig');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const glassIdx = state.dealerItems.indexOf('glass');
+  if (glassIdx !== -1 && state.dealerKnownShell === null && liveCount > 0 && liveCount < total) {
+    state.dealerItems.splice(glassIdx, 1);
+    applyItem('dealer', 'glass');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const phoneIdx = state.dealerItems.indexOf('phone');
+  if (phoneIdx !== -1 && state.dealerKnownShell === null && total > 1) {
+    state.dealerItems.splice(phoneIdx, 1);
+    applyItem('dealer', 'phone');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const cuffIdx = state.dealerItems.indexOf('cuffs');
+  if (cuffIdx !== -1 && state.playerCuffedTurns === 0 && total >= 2) {
+    state.dealerItems.splice(cuffIdx, 1);
+    applyItem('dealer', 'cuffs');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const beerIdx = state.dealerItems.indexOf('beer');
+  if (beerIdx !== -1 && state.dealerKnownShell === null && total > 1 && liveCount / total === 0.5) {
+    state.dealerItems.splice(beerIdx, 1);
+    applyItem('dealer', 'beer');
+    if (state.magazine.length > 0) setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const adrIdx = state.dealerItems.indexOf('adrenaline');
+  if (adrIdx !== -1 && state.dealerItems.length < 8 && hasStealableItem(state.playerItems)) {
+    state.dealerItems.splice(adrIdx, 1);
+    applyItem('dealer', 'adrenaline');
+    if (state.magazine.length > 0) setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  let probLive = state.dealerKnownShell !== null ? (state.dealerKnownShell ? 1 : 0) : (liveCount / total);
+
+  // 若莊家透過放大鏡等確認當前第一發是空包彈，且還有其他子彈，則使用反轉器將該空包彈換到最後面
+  const invIdx = state.dealerItems.indexOf('inverter');
+  if (invIdx !== -1 && state.dealerKnownShell === false && total > 1) {
+    state.dealerItems.splice(invIdx, 1);
+    applyItem('dealer', 'inverter');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  probLive = state.dealerKnownShell !== null ? (state.dealerKnownShell ? 1 : 0) : (liveCount / total);
+
+  const sawIdx = state.dealerItems.indexOf('saw');
+  if (sawIdx !== -1 && !state.sawActive && probLive >= 0.65) {
+    state.dealerItems.splice(sawIdx, 1);
+    applyItem('dealer', 'saw');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+// ... existing code ... -->
