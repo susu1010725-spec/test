@@ -382,7 +382,7 @@
 
 <script>
 const ITEMS_DEF = {
-  glass:      { name: "放大鏡",   icon: "🔍", desc: "偷看當前槍膛內的子彈是實彈還是空包彈。" },
+  glass:      { name: "放大鏡",   icon: "🔍", desc: "偷看當前槍膛內的子彈（受反轉器順序影響，顯示實彈打出就必定是實彈）。" },
   saw:        { name: "手鋸",     icon: "🪚", desc: "鋸短槍管，下一發實彈造成 2 點傷害。" },
   cig:        { name: "香菸",     icon: "🚬", desc: "吸一口，回復 1 點生命值（第 3 局自身血量 ≤ 2 時仍可使用但不可回血）。" },
   beer:       { name: "啤酒",     icon: "🍺", desc: "直接退掉當前槍膛內的一發子彈。" },
@@ -402,6 +402,7 @@ let state = {
   dealerItems: [],
   magazine: [],
   fullMagazine: [],
+  phoneRevealedIndices: [],
   turn: 'player',
   sawActive: false,
   dealerCuffedTurns: 0,
@@ -785,6 +786,7 @@ function loadMagazine() {
 
   state.magazine = shellObjects.slice();
   state.fullMagazine = shellObjects.slice();
+  state.phoneRevealedIndices = [];
 
   const itemCount = state.round === 1 ? 2 : (state.round === 2 ? 3 : 4);
   for (let i = 0; i < itemCount; i++) {
@@ -1049,13 +1051,14 @@ function applyItem(user, key) {
   const who = user === 'player' ? "你" : "莊家";
   const opp = user === 'player' ? "莊家" : "你";
   if (key === 'glass') {
+    // 放大鏡直接讀取經過反轉器顛倒後、當前位於槍膛最前端（index 0）的子彈，保證所見即所得
     const current = state.magazine[0].isLive;
     if (user === 'player') {
       const tag = current ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
-      log('🔍 你使用了放大鏡：當前彈膛內是 【' + tag + '】！', "log-item");
+      log('🔍 你使用了放大鏡：當前槍膛（受反轉器影響後）內是 【' + tag + '】，擊發必定為此結果！', "log-item");
     } else {
       state.dealerKnownShell = current;
-      log("🔍 莊家使用了放大鏡偷看了彈膛...", "log-item");
+      log("🔍 莊家使用了放大鏡偷看了當前槍膛...", "log-item");
     }
   } else if (key === 'saw') {
     state.sawActive = true;
@@ -1081,17 +1084,26 @@ function applyItem(user, key) {
     else state.playerCuffedTurns = 1;
     log("⛓️ " + who + "使用了手銬，對手下回合將被跳過！", "log-item");
   } else if (key === 'phone') {
-    const totalFull = state.fullMagazine.length;
-    if (totalFull > 0) {
-      // 依照原本總彈藥量判定第 ? 發（不受反轉器影響，讀取初始排序 fullMagazine）
-      const randIdx = Math.floor(Math.random() * totalFull);
-      const targetShell = state.fullMagazine[randIdx];
+    if (state.magazine.length > 0) {
+      // 僅從目前尚未被打出的子彈（state.magazine）中篩選，且排除本彈匣已透過電話聽過的原排序編號
+      const unrevealed = state.magazine.filter(function(shell) {
+        return state.phoneRevealedIndices.indexOf(shell.origIndex) === -1;
+      });
+      const pool = unrevealed.length > 0 ? unrevealed : state.magazine;
+      const randIdx = Math.floor(Math.random() * pool.length);
+      const targetShell = pool[randIdx];
+
+      if (unrevealed.length > 0) {
+        state.phoneRevealedIndices.push(targetShell.origIndex);
+      }
+
       if (user === 'player') {
         const shellLabel = targetShell.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
-        log('📞 你拿起電話（僅你可見）：第 ' + targetShell.origIndex + ' 發子彈是 【' + shellLabel + '】！', "log-item");
+        const suffix = unrevealed.length === 0 ? '（剩餘未打出子彈的原排序位置均已揭曉）' : '';
+        log('📞 你拿起電話（僅你可見）：原排序第' + targetShell.origIndex + '發是 【' + shellLabel + '】！' + suffix, "log-item");
       } else {
         // 若莊家聽到的原排序編號剛好是目前槍膛最前面那一發，則莊家知道當前槍膛虛實
-        if (state.magazine.length > 0 && state.magazine[0].origIndex === targetShell.origIndex) {
+        if (state.magazine[0].origIndex === targetShell.origIndex) {
           state.dealerKnownShell = targetShell.isLive;
         }
         log("📞 莊家拿起電話聽了一下...", "log-item");
