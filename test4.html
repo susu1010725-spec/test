@@ -1341,14 +1341,14 @@ function applyItem(user, key) {
     const current = state.magazine[0];
     const tag = current.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
     if (user === 'player') {
-      log('🔍 你使用了放大鏡：當前未打出第一發（原排序第 ' + current.origIndex + ' 發）是 【' + tag + '】！', "log-item");
+      log('🔍 你使用了放大鏡：當前未打出第一發是 【' + tag + '】！', "log-item");
     } else {
       state.dealerKnownShell = current.isLive;
-      log("🔍 莊家使用了道具...", "log-item"); // 莊家使用道具內容對玩家保密
+      log("🔍 莊家使用了道具...", "log-item");
     }
   } else if (key === 'saw') {
     state.sawActive = true;
-    log("🪚 " + who + "使用了一個道具！下一發實彈將造成 2 點傷害。", "log-item"); // 保留效果但隱藏具體道具名稱
+    log("🪚 " + who + "使用了一個道具！下一發實彈將造成 2 點傷害。", "log-item");
   } else if (key === 'cig') {
     const curHp = user === 'player' ? state.playerHp : state.dealerHp;
     if (!canHealHp(curHp)) {
@@ -1368,9 +1368,9 @@ function applyItem(user, key) {
     SFX.playRack();
     const tag = ejected.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
     if (user === 'player') {
-      log('🍺 你喝下啤酒並拉動護木，退掉了一發 【' + tag + '】（原排序第 ' + ejected.origIndex + ' 發）！', "log-item");
+      log('🍺 你喝下啤酒並拉動護木，退掉了一發 【' + tag + '】！', "log-item");
     } else {
-      log('🍺 莊家使用了一個道具並拉動護木退掉了一發子彈！', "log-item"); // 莊家退彈動作可見但隱藏啤酒名稱
+      log('🍺 莊家使用了一個道具並拉動護木退掉了一發子彈！', "log-item");
     }
     if (checkMagazineEmpty()) return;
   } else if (key === 'cuffs') {
@@ -1461,7 +1461,7 @@ function fireShot(shooter, target) {
     if (isLive) {
       SFX.playLiveShot(wasSawed);
       triggerShake();
-      log('💥 砰！' + shooterName + '朝' + targetName + '開火 —— 原排序第 ' + firedBullet.origIndex + ' 發是 <span class="log-live">實彈</span>！造成 ' + dmg + ' 點傷害！');
+      log('💥 砰！' + shooterName + '朝' + targetName + '開火 —— 是 <span class="log-live">實彈</span>！造成 ' + dmg + ' 點傷害！');
       if (shooter === 'player') {
         if (targetSelf) state.playerHp = Math.max(0, state.playerHp - dmg);
         else state.dealerHp = Math.max(0, state.dealerHp - dmg);
@@ -1471,7 +1471,7 @@ function fireShot(shooter, target) {
       }
     } else {
       SFX.playBlankShot();
-      log('💨 喀嚓！' + shooterName + '朝' + targetName + '開火 —— 原排序第 ' + firedBullet.origIndex + ' 發是 <span class="log-blank">空包彈</span>。');
+      log('💨 喀嚓！' + shooterName + '朝' + targetName + '開火 —— 是 <span class="log-blank">空包彈</span>。');
     }
 
     renderUI(false);
