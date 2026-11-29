@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>惡魔輪盤 - Buckshot Roulette 離線版</title>
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --panel: #17181c;
+    --border: #2c2e35;
+    --text: #e4e4e7;
+    --muted: #8e929b;
+    --live: #e11d48;
+    --blank: #0284c7;
+    --accent: #f59e0b;
+    --hp-on: #22c55e;
+    --hp-off: #27272a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; }
+  body {
+    background: radial-gradient(circle at center, #18181b 0%, #09090b 100%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    user-select: none;
+  }
+  .game-container {
+    width: 100%;
+    max-width: 820px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+    transition: transform 0.08s;
+  }
+  .shake { animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes shake {
+    10%, 90% { transform: translate3d(-3px, 0, 0); }
+    20%, 80% { transform: translate3d(5px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-7px, 0, 0); }
+    40%, 60% { transform: translate3d(7px, 0, 0); }
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+  .header h1 { font-size: 1.25rem; letter-spacing: 2px; color: var(--accent); }
+  .round-badge {
+    background: #27272a;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .entity-zone {
+    background: #111215;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .entity-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .entity-name { font-weight: bold; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+  .cuff-tag {
+    background: #7f1d1d;
+    color: #fca5a5;
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    display: none;
+  }
+  .hp-bar { display: flex; gap: 6px; }
+  .hp-pip {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    background: var(--hp-off);
+    border: 1px solid #3f3f46;
+    transition: background 0.2s;
+  }
+  .hp-pip.active { background: var(--hp-on); box-shadow: 0 0 8px rgba(34, 197, 94, 0.5); }
+  .items-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    min-height: 46px;
+  }
+  .item-slot {
+    background: #1e2026;
+    border: 1px solid #32353f;
+    border-radius: 6px;
+    height: 46px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .item-slot:hover:not(.empty):not(.disabled) {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    background: #282b33;
+  }
+  .item-slot.empty { opacity: 0.3; cursor: default; }
+  .item-slot.disabled { cursor: not-allowed; opacity: 0.75; }
+  .item-icon { font-size: 1.15rem; }
+
+  .table-center {
+    background: #090a0c;
+    border: 1px dashed #3f3f46;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+  .gun-status {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .saw-badge {
+    background: #991b1b;
+    color: #fecaca;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    display: none;
+  }
+  .shells-display {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    align-items: center;
+    margin: 8px 0;
+  }
+  .shell {
+    width: 16px;
+    height: 34px;
+    border-radius: 3px 3px 1px 1px;
+    border: 1px solid rgba(255,255,255,0.2);
+    position: relative;
+  }
+  .shell::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 7px;
+    background: #d97706;
+  }
+  .shell.live { background: var(--live); box-shadow: 0 0 8px rgba(225, 29, 72, 0.5); }
+  .shell.blank { background: var(--blank); box-shadow: 0 0 8px rgba(2, 132, 199, 0.5); }
+  .shell.unknown { background: #3f3f46; }
+
+  .log-box {
+    background: #09090b;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    height: 121px;
+    overflow-y: auto;
+    padding: 11px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin-bottom: 14px;
+    color: #d4d4d8;
+  }
+  .log-live { color: #fb7185; font-weight: bold; }
+  .log-blank { color: #38bdf8; }
+  .log-item { color: #fbbf24; }
+  .log-sys { color: #a1a1aa; font-style: italic; }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  button {
+    padding: 14px;
+    font-size: 1rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-dealer { background: #dc2626; color: white; }
+  .btn-dealer:hover:not(:disabled) { background: #b91c1c; }
+  .btn-self { background: #2563eb; color: white; }
+  .btn-self:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-restart {
+    grid-column: span 2;
+    background: var(--accent);
+    color: #000;
+    display: none;
+  }
+  .tooltip {
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 10px;
+  }
+  @media (max-width: 600px) {
+    .items-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="game-container" id="gameBox">
+  <div class="header">
+    <h1>BUCKSHOT ROULETTE</h1>
+    <div class="round-badge" id="roundInfo">第 1 局 | 生命上限: 3</div>
+  </div>
+
+  <div class="entity-zone">
+    <div class="entity-header">
+      <div class="entity-name">
+        <span>💀 莊家 (DEALER)</span>
+        <span class="cuff-tag" id="dealerCuff">手銬束縛中</span>
+      </div>
+      <div class="hp-bar" id="dealerHpBar"></div>
+    </div>
+    <div class="items-grid" id="dealerItems"></div>
+  </div>
+
+  <div class="table-center">
+    <div class="gun-status">
+      <span id="turnIndicator" style="font-weight:bold; color:#22c55e;">輪到你的回合</span>
+      <span class="saw-badge" id="sawBadge">⚠️ 鋸短槍管 (2倍傷害)</span>
+    </div>
+    <div class="shells-display" id="shellsDisplay"></div>
+    <div style="font-size:0.8rem; color:var(--muted);" id="shellHint">裝填中...</div>
+  </div>
+
+  <div class="entity-zone">
+    <div class="entity-header">
+      <div class="entity-name">
+        <span>🧑 你 (PLAYER)</span>
+        <span class="cuff-tag" id="playerCuff">手銬束縛中</span>
+      </div>
+      <div class="hp-bar" id="playerHpBar"></div>
+    </div>
+    <div class="items-grid" id="playerItems"></div>
+  </div>
+
+  <div class="log-box" id="logBox"></div>
+
+  <div class="actions">
+    <button class="btn-dealer" id="btnShootDealer" onclick="playerShoot('dealer')">🔫 射向莊家</button>
+    <button class="btn-self" id="btnShootSelf" onclick="playerShoot('self')">🎯 射向自己 (空包彈可連擊)</button>
+    <button class="btn-restart" id="btnRestart" onclick="initGame()">重新開始遊戲</button>
+  </div>
+  <div class="tooltip" id="itemDesc">點擊你的道具欄可使用道具（上限 8 個）</div>
+</div>
+
+<script>
+const ITEMS_DEF = {
+  glass:    { name: "放大鏡", icon: "🔍", desc: "偷看當前槍膛內的子彈是實彈還是空包彈。" },
+  saw:      { name: "手鋸",   icon: "🪚", desc: "鋸短槍管，下一發實彈造成 2 點傷害。" },
+  cig:      { name: "香菸",   icon: "🚬", desc: "吸一口，回復 1 點生命值。" },
+  beer:     { name: "啤酒",   icon: "🍺", desc: "直接退掉當前槍膛內的一發子彈。" },
+  cuffs:    { name: "手銬",   icon: "⛓️", desc: "拷住對手，跳過對手的下一個回合。" },
+  phone:    { name: "電話",   icon: "📞", desc: "僅自己可見：告知本彈匣總彈藥中尚未打出某發的虛實。" },
+  inverter: { name: "翻轉器", icon: "🔄", desc: "將當前槍膛內的子彈反轉（實彈變空包彈、空包彈變實彈，不顯示結果）。" }
+};
+const ITEM_KEYS = Object.keys(ITEMS_DEF);
+
+function drawRandomItemKey() {
+  const uniformProb = 1 / ITEM_KEYS.length;
+  const r = Math.random();
+  let acc = 0;
+  for (let i = 0; i < ITEM_KEYS.length; i++) {
+    acc += uniformProb;
+    if (r < acc) return ITEM_KEYS[i];
+  }
+  return ITEM_KEYS[ITEM_KEYS.length - 1];
+}
+
+let state = {
+  round: 1,
+  maxHp: 3,
+  playerHp: 3,
+  dealerHp: 3,
+  playerItems: [],
+  dealerItems: [],
+  magazine: [],
+  fullMagazine: [],
+  turn: 'player',
+  sawActive: false,
+  dealerCuffedTurns: 0,
+  playerCuffedTurns: 0,
+  dealerKnownShell: null,
+  busy: false,
+  gameOver: false
+};
+
+function log(msg, cls) {
+  const box = document.getElementById("logBox");
+  if (!box) return;
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.innerHTML = msg;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function triggerShake() {
+  const box = document.getElementById("gameBox");
+  if (!box) return;
+  box.classList.remove("shake");
+  void box.offsetWidth;
+  box.classList.add("shake");
+}
+
+function initGame() {
+  state.round = 1;
+  state.gameOver = false;
+  document.getElementById("logBox").innerHTML = "";
+  document.getElementById("btnRestart").style.display = "none";
+  document.getElementById("btnShootDealer").style.display = "block";
+  document.getElementById("btnShootSelf").style.display = "block";
+  startRound(1);
+}
+
+function startRound(roundNum) {
+  state.round = roundNum;
+  state.maxHp = roundNum === 1 ? 3 : (roundNum === 2 ? 4 : 5);
+  state.playerHp = state.maxHp;
+  state.dealerHp = state.maxHp;
+  state.playerItems = [];
+  state.dealerItems = [];
+  state.dealerCuffedTurns = 0;
+  state.playerCuffedTurns = 0;
+  state.sawActive = false;
+  state.turn = 'player';
+  log("=== 第 " + roundNum + " 局開始！雙方生命值：" + state.maxHp + " ===", "log-sys");
+  loadMagazine();
+}
+
+function loadMagazine() {
+  state.busy = true;
+  state.sawActive = false;
+  state.dealerKnownShell = null;
+  state.dealerCuffedTurns = 0;
+  state.playerCuffedTurns = 0;
+
+  let total;
+  let liveCount;
+  let blankCount;
+
+  if (state.round === 1) {
+    total = 3;
+    liveCount = Math.random() < 0.5 ? 1 : 2;
+    blankCount = total - liveCount;
+  } else {
+    total = Math.floor(Math.random() * 5) + 4;
+    liveCount = Math.max(1, Math.min(total - 1, Math.round(total * (0.35 + Math.random() * 0.3))));
+    blankCount = total - liveCount;
+  }
+
+  const shells = Array(liveCount).fill(true).concat(Array(blankCount).fill(false));
+  for (let i = shells.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = shells[i];
+    shells[i] = shells[j];
+    shells[j] = tmp;
+  }
+  state.magazine = shells.slice();
+  state.fullMagazine = shells.slice();
+
+  const itemCount = state.round === 1 ? 2 : (state.round === 2 ? 3 : 4);
+  for (let i = 0; i < itemCount; i++) {
+    if (state.playerItems.length < 8) state.playerItems.push(drawRandomItemKey());
+    if (state.dealerItems.length < 8) state.dealerItems.push(drawRandomItemKey());
+  }
+
+  const starterName = state.turn === 'player' ? "你" : "莊家";
+  log('裝填新彈匣：共 ' + total + ' 發（<span class="log-live">' + liveCount + ' 實彈</span> / <span class="log-blank">' + blankCount + ' 空包彈</span>），雙方獲得 ' + itemCount + ' 個道具。本輪由' + starterName + '先手。', "log-sys");
+
+  renderUI(true);
+  document.getElementById("shellHint").textContent = "記住實彈與空包彈的數量！";
+
+  setTimeout(function() {
+    state.busy = false;
+    renderUI(false);
+    document.getElementById("shellHint").textContent = "剩餘子彈：" + state.magazine.length + " 發";
+    if (state.turn === 'dealer' && !state.gameOver) {
+      setTimeout(dealerTurn, 800);
+    }
+  }, 2200);
+}
+
+function syncFullMagazineAtCurrent(newVal) {
+  const firedCount = state.fullMagazine.length - state.magazine.length;
+  if (firedCount >= 0 && firedCount < state.fullMagazine.length) {
+    state.fullMagazine[firedCount] = newVal;
+  }
+}
+
+function renderUI(revealAll) {
+  document.getElementById("roundInfo").textContent = "第 " + state.round + " 局 | 生命上限: " + state.maxHp;
+
+  renderHp("playerHpBar", state.playerHp, state.maxHp);
+  renderHp("dealerHpBar", state.dealerHp, state.maxHp);
+
+  document.getElementById("dealerCuff").style.display = state.dealerCuffedTurns > 0 ? "inline-block" : "none";
+  document.getElementById("playerCuff").style.display = state.playerCuffedTurns > 0 ? "inline-block" : "none";
+  document.getElementById("sawBadge").style.display = state.sawActive ? "inline-block" : "none";
+
+  const turnEl = document.getElementById("turnIndicator");
+  if (state.gameOver) {
+    turnEl.textContent = "遊戲結束";
+    turnEl.style.color = "#f59e0b";
+  } else if (state.turn === 'player') {
+    turnEl.textContent = "輪到你的回合";
+    turnEl.style.color = "#22c55e";
+  } else {
+    turnEl.textContent = "莊家思考中...";
+    turnEl.style.color = "#ef4444";
+  }
+
+  const shellsDiv = document.getElementById("shellsDisplay");
+  shellsDiv.innerHTML = "";
+  if (revealAll) {
+    const sorted = state.magazine.slice().sort(function(a, b) { return (b ? 1 : 0) - (a ? 1 : 0); });
+    for (let i = 0; i < sorted.length; i++) {
+      const s = document.createElement("div");
+      s.className = "shell " + (sorted[i] ? "live" : "blank");
+      shellsDiv.appendChild(s);
+    }
+  } else {
+    for (let i = 0; i < state.magazine.length; i++) {
+      const s = document.createElement("div");
+      s.className = "shell unknown";
+      shellsDiv.appendChild(s);
+    }
+    document.getElementById("shellHint").textContent = "彈匣剩餘：" + state.magazine.length + " 發";
+  }
+
+  renderItems("playerItems", state.playerItems, true);
+  renderItems("dealerItems", state.dealerItems, false);
+
+  const canAct = !state.busy && !state.gameOver && state.turn === 'player';
+  document.getElementById("btnShootDealer").disabled = !canAct;
+  document.getElementById("btnShootSelf").disabled = !canAct;
+}
+
+function renderHp(elId, hp, max) {
+  const el = document.getElementById(elId);
+  el.innerHTML = "";
+  for (let i = 0; i < max; i++) {
+    const pip = document.createElement("div");
+    pip.className = "hp-pip" + (i < hp ? " active" : "");
+    el.appendChild(pip);
+  }
+}
+
+function renderItems(elId, items, isPlayer) {
+  const el = document.getElementById(elId);
+  el.innerHTML = "";
+  for (let i = 0; i < 8; i++) {
+    const slot = document.createElement("div");
+    if (i < items.length) {
+      const key = items[i];
+      const def = ITEMS_DEF[key];
+      const locked = !isPlayer || state.busy || state.turn !== 'player' || state.gameOver;
+      slot.className = "item-slot" + (locked ? " disabled" : "");
+      slot.innerHTML = '<span class="item-icon">' + def.icon + '</span><span>' + def.name + '</span>';
+      if (isPlayer) {
+        (function(idx, itemDef) {
+          slot.onmouseenter = function() {
+            document.getElementById("itemDesc").textContent = itemDef.name + "：" + itemDef.desc;
+          };
+          slot.onclick = function() {
+            usePlayerItem(idx);
+          };
+        })(i, def);
+      }
+    } else {
+      slot.className = "item-slot empty";
+    }
+    el.appendChild(slot);
+  }
+}
+
+function usePlayerItem(index) {
+  if (state.busy || state.turn !== 'player' || state.gameOver) return;
+  const key = state.playerItems[index];
+
+  if (key === 'saw' && state.sawActive) {
+    log("槍管已經鋸短了！", "log-sys");
+    return;
+  }
+  if (key === 'cuffs' && state.dealerCuffedTurns > 0) {
+    log("莊家已經被手銬拷住了！", "log-sys");
+    return;
+  }
+  if (key === 'cig' && state.playerHp >= state.maxHp) {
+    log("你的生命值已滿，無法使用香菸。", "log-sys");
+    return;
+  }
+
+  state.playerItems.splice(index, 1);
+  applyItem('player', key);
+}
+
+function applyItem(user, key) {
+  const who = user === 'player' ? "你" : "莊家";
+  if (key === 'glass') {
+    const current = state.magazine[0];
+    if (user === 'player') {
+      const tag = current ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
+      log('🔍 你使用了放大鏡：當前彈膛內是 【' + tag + '】！', "log-item");
+    } else {
+      state.dealerKnownShell = current;
+      log("🔍 莊家使用了放大鏡偷看了彈膛...", "log-item");
+    }
+  } else if (key === 'saw') {
+    state.sawActive = true;
+    log("🪚 " + who + "鋸短了槍管！下一發實彈將造成 2 點傷害。", "log-item");
+  } else if (key === 'cig') {
+    if (user === 'player') state.playerHp = Math.min(state.maxHp, state.playerHp + 1);
+    else state.dealerHp = Math.min(state.maxHp, state.dealerHp + 1);
+    log("🚬 " + who + "抽了一根菸，回復 1 點生命值。", "log-item");
+  } else if (key === 'beer') {
+    const ejected = state.magazine.shift();
+    state.dealerKnownShell = null;
+    const tag = ejected ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
+    log('🍺 ' + who + '喝下啤酒並拉動護木，退掉了一發 【' + tag + '】！', "log-item");
+    if (checkMagazineEmpty()) return;
+  } else if (key === 'cuffs') {
+    if (user === 'player') state.dealerCuffedTurns = 1;
+    else state.playerCuffedTurns = 1;
+    log("⛓️ " + who + "使用了手銬，對手下回合將被跳過！", "log-item");
+  } else if (key === 'phone') {
+    const remaining = state.magazine.length;
+    const totalFull = state.fullMagazine.length;
+    const firedCount = totalFull - remaining;
+    if (remaining > 0) {
+      const randRemIdx = Math.floor(Math.random() * remaining);
+      const totalShellNumber = firedCount + randRemIdx + 1;
+      const shellIsLive = state.magazine[randRemIdx];
+      if (user === 'player') {
+        const shellLabel = shellIsLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
+        log('📞 你拿起電話（僅你可見）：總彈藥 ' + totalFull + ' 發中的第 ' + totalShellNumber + ' 發是 【' + shellLabel + '】！', "log-item");
+      } else {
+        if (randRemIdx === 0) state.dealerKnownShell = shellIsLive;
+        log("📞 莊家拿起電話聽了一下...", "log-item");
+      }
+    }
+  } else if (key === 'inverter') {
+    if (state.magazine.length > 0) {
+      const flipped = !state.magazine[0];
+      state.magazine[0] = flipped;
+      syncFullMagazineAtCurrent(flipped);
+      if (state.dealerKnownShell !== null) {
+        state.dealerKnownShell = !state.dealerKnownShell;
+      }
+      log("🔄 " + who + "使用了翻轉器，當前槍膛內的子彈已翻轉。", "log-item");
+    }
+  }
+  renderUI(false);
+}
+
+function playerShoot(target) {
+  if (state.busy || state.turn !== 'player' || state.gameOver) return;
+  fireShot('player', target);
+}
+
+function fireShot(shooter, target) {
+  state.busy = true;
+  renderUI(false);
+
+  const isLive = state.magazine.shift();
+  state.dealerKnownShell = null;
+  const dmg = isLive ? (state.sawActive ? 2 : 1) : 0;
+  state.sawActive = false;
+
+  const shooterName = shooter === 'player' ? "你" : "莊家";
+  const targetSelf = target === 'self';
+  const targetName = targetSelf ? shooterName : (shooter === 'player' ? "莊家" : "你");
+
+  const opponentHasCuff = shooter === 'player'
+    ? state.dealerCuffedTurns > 0
+    : state.playerCuffedTurns > 0;
+
+  setTimeout(function() {
+    if (isLive) {
+      triggerShake();
+      log('💥 砰！' + shooterName + '朝' + targetName + '開火 —— 是 <span class="log-live">實彈</span>！造成 ' + dmg + ' 點傷害！');
+      if (shooter === 'player') {
+        if (targetSelf) state.playerHp = Math.max(0, state.playerHp - dmg);
+        else state.dealerHp = Math.max(0, state.dealerHp - dmg);
+      } else {
+        if (targetSelf) state.dealerHp = Math.max(0, state.dealerHp - dmg);
+        else state.playerHp = Math.max(0, state.playerHp - dmg);
+      }
+    } else {
+      log('💨 喀嚓！' + shooterName + '朝' + targetName + '開火 —— 是 <span class="log-blank">空包彈</span>。');
+    }
+
+    renderUI(false);
+
+    if (state.playerHp <= 0 || state.dealerHp <= 0) {
+      handleRoundEnd();
+      return;
+    }
+
+    // 無手銬禁錮狀態下，朝自己開槍且為「虛彈（空包彈）」：保留回合（若為回合末尾則下一回合先手也為自己）；
+    // 若為「實彈」則不變，走正常輪替交給對手。
+    if (targetSelf && !isLive && !opponentHasCuff) {
+      state.turn = shooter;
+      log("✨ 朝自己射出空包彈，" + shooterName + "繼續行動！", "log-sys");
+    } else {
+      advanceTurnAfterAction(shooter);
+    }
+
+    if (checkMagazineEmpty()) return;
+
+    state.busy = false;
+    renderUI(false);
+
+    if (state.turn === 'dealer' && !state.gameOver) {
+      setTimeout(dealerTurn, 1000);
+    }
+  }, 600);
+}
+
+function advanceTurnAfterAction(shooter) {
+  if (shooter === 'player') {
+    if (state.dealerCuffedTurns > 0) {
+      state.dealerCuffedTurns -= 1;
+      state.turn = 'player';
+      log("⛓️ 莊家仍在手銬禁錮中，跳過其回合並解除手銬！依然是你的回合。", "log-sys");
+    } else {
+      state.turn = 'dealer';
+    }
+  } else {
+    if (state.playerCuffedTurns > 0) {
+      state.playerCuffedTurns -= 1;
+      state.turn = 'dealer';
+      log("⛓️ 你仍在手銬禁錮中，跳過你的回合並解除手銬！莊家繼續行動。", "log-sys");
+    } else {
+      state.turn = 'player';
+    }
+  }
+}
+
+function checkMagazineEmpty() {
+  if (state.magazine.length === 0) {
+    log("彈匣已空，準備重新裝填...", "log-sys");
+    setTimeout(loadMagazine, 1200);
+    return true;
+  }
+  return false;
+}
+
+function handleRoundEnd() {
+  state.busy = false;
+  if (state.playerHp <= 0) {
+    state.gameOver = true;
+    log("💀 你的生命值歸零... 你輸掉了這場賭局。", "log-live");
+    showRestart();
+  } else if (state.dealerHp <= 0) {
+    if (state.round < 3) {
+      log("🏆 莊家倒下了！進入第 " + (state.round + 1) + " 局！", "log-item");
+      setTimeout(function() { startRound(state.round + 1); }, 1800);
+    } else {
+      state.gameOver = true;
+      log("🎉 恭喜！你擊敗了莊家，贏得了整場《惡魔輪盤》！", "log-item");
+      showRestart();
+    }
+  }
+  renderUI(false);
+}
+
+function showRestart() {
+  document.getElementById("btnShootDealer").style.display = "none";
+  document.getElementById("btnShootSelf").style.display = "none";
+  document.getElementById("btnRestart").style.display = "block";
+}
+
+function dealerTurn() {
+  if (state.gameOver || state.turn !== 'dealer') return;
+  state.busy = true;
+  renderUI(false);
+
+  const liveCount = state.magazine.filter(function(x) { return x; }).length;
+  const total = state.magazine.length;
+
+  const cigIdx = state.dealerItems.indexOf('cig');
+  if (cigIdx !== -1 && state.dealerHp < state.maxHp) {
+    state.dealerItems.splice(cigIdx, 1);
+    applyItem('dealer', 'cig');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const glassIdx = state.dealerItems.indexOf('glass');
+  if (glassIdx !== -1 && state.dealerKnownShell === null && liveCount > 0 && liveCount < total) {
+    state.dealerItems.splice(glassIdx, 1);
+    applyItem('dealer', 'glass');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const phoneIdx = state.dealerItems.indexOf('phone');
+  if (phoneIdx !== -1 && state.dealerKnownShell === null && total > 1) {
+    state.dealerItems.splice(phoneIdx, 1);
+    applyItem('dealer', 'phone');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const cuffIdx = state.dealerItems.indexOf('cuffs');
+  if (cuffIdx !== -1 && state.playerCuffedTurns === 0 && total >= 2) {
+    state.dealerItems.splice(cuffIdx, 1);
+    applyItem('dealer', 'cuffs');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const beerIdx = state.dealerItems.indexOf('beer');
+  if (beerIdx !== -1 && state.dealerKnownShell === null && total > 1 && liveCount / total === 0.5) {
+    state.dealerItems.splice(beerIdx, 1);
+    applyItem('dealer', 'beer');
+    if (state.magazine.length > 0) setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  let probLive = state.dealerKnownShell !== null ? (state.dealerKnownShell ? 1 : 0) : (liveCount / total);
+
+  const invIdx = state.dealerItems.indexOf('inverter');
+  if (invIdx !== -1 && state.dealerKnownShell === false) {
+    state.dealerItems.splice(invIdx, 1);
+    applyItem('dealer', 'inverter');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  probLive = state.dealerKnownShell !== null ? (state.dealerKnownShell ? 1 : 0) : (liveCount / total);
+
+  const sawIdx = state.dealerItems.indexOf('saw');
+  if (sawIdx !== -1 && !state.sawActive && probLive >= 0.6) {
+    state.dealerItems.splice(sawIdx, 1);
+    applyItem('dealer', 'saw');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const target = probLive >= 0.5 ? 'player' : 'self';
+  fireShot('dealer', target);
+}
+
+initGame();
+</script>
+</body>
+</html>

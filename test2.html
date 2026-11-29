@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>惡魔輪盤 - Buckshot Roulette 離線版</title>
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --panel: #17181c;
+    --border: #2c2e35;
+    --text: #e4e4e7;
+    --muted: #8e929b;
+    --live: #e11d48;
+    --blank: #0284c7;
+    --accent: #f59e0b;
+    --hp-on: #22c55e;
+    --hp-off: #27272a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; }
+  body {
+    background: radial-gradient(circle at center, #18181b 0%, #09090b 100%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    user-select: none;
+  }
+  .game-container {
+    width: 100%;
+    max-width: 820px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+    transition: transform 0.08s;
+  }
+  .shake { animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes shake {
+    10%, 90% { transform: translate3d(-3px, 0, 0); }
+    20%, 80% { transform: translate3d(5px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-7px, 0, 0); }
+    40%, 60% { transform: translate3d(7px, 0, 0); }
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .header h1 { font-size: 1.25rem; letter-spacing: 2px; color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .round-badge {
+    background: #27272a;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .audio-toggle {
+    background: #27272a;
+    color: var(--text);
+    border: 1px solid #3f3f46;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .audio-toggle:hover { border-color: var(--accent); }
+  .audio-toggle.muted { color: var(--muted); opacity: 0.7; }
+  .entity-zone {
+    background: #111215;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .entity-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .entity-name { font-weight: bold; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+  .cuff-tag {
+    background: #7f1d1d;
+    color: #fca5a5;
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    display: none;
+  }
+  .hp-bar { display: flex; gap: 6px; align-items: center; }
+  .hp-pip {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    background: var(--hp-off);
+    border: 1px solid #3f3f46;
+    transition: background 0.2s;
+  }
+  .hp-pip.active { background: var(--hp-on); box-shadow: 0 0 8px rgba(34, 197, 94, 0.5); }
+  .hp-pip.hidden-hp {
+    background: #1f1f24;
+    border-color: #52525b;
+    color: #a1a1aa;
+    font-size: 0.75rem;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .items-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    min-height: 46px;
+  }
+  .item-slot {
+    background: #1e2026;
+    border: 1px solid #32353f;
+    border-radius: 6px;
+    height: 46px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .item-slot:hover:not(.empty):not(.disabled) {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    background: #282b33;
+  }
+  .item-slot.empty { opacity: 0.3; cursor: default; }
+  .item-slot.disabled { cursor: not-allowed; opacity: 0.75; }
+  .item-icon { font-size: 1.15rem; }
+
+  .table-center {
+    background: #090a0c;
+    border: 1px dashed #3f3f46;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+  .gun-status {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .saw-badge {
+    background: #991b1b;
+    color: #fecaca;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    display: none;
+  }
+  .shells-display {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    align-items: center;
+    margin: 8px 0;
+  }
+  .shell {
+    width: 16px;
+    height: 34px;
+    border-radius: 3px 3px 1px 1px;
+    border: 1px solid rgba(255,255,255,0.2);
+    position: relative;
+  }
+  .shell::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 7px;
+    background: #d97706;
+  }
+  .shell.live { background: var(--live); box-shadow: 0 0 8px rgba(225, 29, 72, 0.5); }
+  .shell.blank { background: var(--blank); box-shadow: 0 0 8px rgba(2, 132, 199, 0.5); }
+  .shell.unknown { background: #3f3f46; }
+
+  .log-box {
+    background: #09090b;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    height: 121px;
+    overflow-y: auto;
+    padding: 11px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin-bottom: 14px;
+    color: #d4d4d8;
+  }
+  .log-live { color: #fb7185; font-weight: bold; }
+  .log-blank { color: #38bdf8; }
+  .log-item { color: #fbbf24; }
+  .log-sys { color: #a1a1aa; font-style: italic; }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  button {
+    padding: 14px;
+    font-size: 1rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-dealer { background: #dc2626; color: white; }
+  .btn-dealer:hover:not(:disabled) { background: #b91c1c; }
+  .btn-self { background: #2563eb; color: white; }
+  .btn-self:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-restart {
+    grid-column: span 2;
+    background: var(--accent);
+    color: #000;
+    display: none;
+  }
+  .tooltip {
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 10px;
+  }
+
+  /* 指定偷取道具彈窗 */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+  }
+  .modal-backdrop.active { display: flex; }
+  .modal-card {
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 18px;
+    max-width: 460px;
+    width: 100%;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.85);
+  }
+  .modal-title {
+    font-size: 1.05rem;
+    font-weight: bold;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .modal-sub {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+  .steal-choices {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .steal-btn {
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    background: #1e2026;
+    color: var(--text);
+    border: 1px solid #3f3f46;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .steal-btn:hover {
+    border-color: var(--accent);
+    background: #2a2d36;
+  }
+  .steal-cancel {
+    width: 100%;
+    padding: 9px;
+    font-size: 0.88rem;
+    background: #27272a;
+    color: var(--muted);
+  }
+
+  @media (max-width: 600px) {
+    .items-grid { grid-template-columns: repeat(4, 1fr); }
+    .steal-choices { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="game-container" id="gameBox">
+  <div class="header">
+    <h1>BUCKSHOT ROULETTE</h1>
+    <div class="header-right">
+      <button class="audio-toggle" id="btnAudio" onclick="toggleAudio()">🔊 音效：開 (3x)</button>
+      <div class="round-badge" id="roundInfo">第 1 局 | 生命上限: 3</div>
+    </div>
+  </div>
+
+  <div class="entity-zone">
+    <div class="entity-header">
+      <div class="entity-name">
+        <span>💀 莊家 (DEALER)</span>
+        <span class="cuff-tag" id="dealerCuff">手銬束縛中</span>
+      </div>
+      <div class="hp-bar" id="dealerHpBar"></div>
+    </div>
+    <div class="items-grid" id="dealerItems"></div>
+  </div>
+
+  <div class="table-center">
+    <div class="gun-status">
+      <span id="turnIndicator" style="font-weight:bold; color:#22c55e;">輪到你的回合</span>
+      <span class="saw-badge" id="sawBadge">⚠️ 鋸短槍管 (2倍傷害)</span>
+    </div>
+    <div class="shells-display" id="shellsDisplay"></div>
+    <div style="font-size:0.8rem; color:var(--muted);" id="shellHint">裝填中...</div>
+  </div>
+
+  <div class="entity-zone">
+    <div class="entity-header">
+      <div class="entity-name">
+        <span>🧑 你 (PLAYER)</span>
+        <span class="cuff-tag" id="playerCuff">手銬束縛中</span>
+      </div>
+      <div class="hp-bar" id="playerHpBar"></div>
+    </div>
+    <div class="items-grid" id="playerItems"></div>
+  </div>
+
+  <div class="log-box" id="logBox"></div>
+
+  <div class="actions">
+    <button class="btn-dealer" id="btnShootDealer" onclick="playerShoot('dealer')">🔫 射向莊家</button>
+    <button class="btn-self" id="btnShootSelf" onclick="playerShoot('self')">🎯 射向自己 (空包彈可連擊)</button>
+    <button class="btn-restart" id="btnRestart" onclick="initGame()">重新開始遊戲</button>
+  </div>
+  <div class="tooltip" id="itemDesc">點擊你的道具欄可使用道具（上限 8 個）</div>
+</div>
+
+<div class="modal-backdrop" id="stealModal">
+  <div class="modal-card">
+    <div class="modal-title">💉 腎上腺素：指定拿取道具</div>
+    <div class="modal-sub">選擇要從莊家拿取並放入道具欄的道具（無法指定腎上腺素，偷取後不會立即使用）：</div>
+    <div class="steal-choices" id="stealChoices"></div>
+    <button class="steal-cancel" onclick="cancelAdrenalineSelection()">取消使用</button>
+  </div>
+</div>
+
+<script>
+const ITEMS_DEF = {
+  glass:      { name: "放大鏡",   icon: "🔍", desc: "偷看當前槍膛內的子彈是實彈還是空包彈。" },
+  saw:        { name: "手鋸",     icon: "🪚", desc: "鋸短槍管，下一發實彈造成 2 點傷害。" },
+  cig:        { name: "香菸",     icon: "🚬", desc: "吸一口，回復 1 點生命值（第 3 局自身血量 ≤ 2 時仍可使用但不可回血）。" },
+  beer:       { name: "啤酒",     icon: "🍺", desc: "直接退掉當前槍膛內的一發子彈。" },
+  cuffs:      { name: "手銬",     icon: "⛓️", desc: "拷住對手，跳過對手的下一個回合。" },
+  phone:      { name: "電話",     icon: "📞", desc: "僅自己可見：告知本彈匣總彈藥中尚未打出某發的虛實。" },
+  inverter:   { name: "翻轉器",   icon: "🔄", desc: "將當前槍膛內的子彈反轉（實彈變空包彈、空包彈變實彈，不顯示結果）。" },
+  adrenaline: { name: "腎上腺素", icon: "💉", desc: "指定拿取對手一個道具（不能是腎上腺素）放入道具欄，不會立即使用。" }
+};
+const ITEM_KEYS = Object.keys(ITEMS_DEF);
+
+let state = {
+  round: 1,
+  maxHp: 3,
+  playerHp: 3,
+  dealerHp: 3,
+  playerItems: [],
+  dealerItems: [],
+  magazine: [],
+  fullMagazine: [],
+  turn: 'player',
+  sawActive: false,
+  dealerCuffedTurns: 0,
+  playerCuffedTurns: 0,
+  dealerKnownShell: null,
+  busy: false,
+  gameOver: false,
+  pendingAdrenalineIndex: null
+};
+
+function isHpHidden(hp) {
+  return state.round === 3 && hp <= 2;
+}
+
+function canHealHp(hp) {
+  return !(state.round === 3 && hp <= 2);
+}
+
+// 每個道具機率均為 100% / 道具總數
+function drawRandomItemKey() {
+  const count = ITEM_KEYS.length;
+  const probEach = 1 / count;
+  const r = Math.random();
+  let cumulative = 0;
+  for (let i = 0; i < count; i++) {
+    cumulative += probEach;
+    if (r < cumulative) return ITEM_KEYS[i];
+  }
+  return ITEM_KEYS[count - 1];
+}
+
+// --- Web Audio API 音效引擎（音量 3 倍放大） ---
+const SFX = {
+  ctx: null,
+  masterGain: null,
+  volumeMultiplier: 3.0,
+  enabled: true,
+  heartbeatTimer: null,
+
+  ensureContext: function() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.volumeMultiplier;
+        this.masterGain.connect(this.ctx.destination);
+      }
+    }
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.value = this.enabled ? this.volumeMultiplier : 0;
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(function() {});
+    }
+    return this.ctx;
+  },
+
+  getOutputNode: function() {
+    this.ensureContext();
+    return this.masterGain || (this.ctx ? this.ctx.destination : null);
+  },
+
+  scaleGain: function(val, cap) {
+    const maxVal = typeof cap === 'number' ? cap : 0.98;
+    return Math.min(maxVal, val * this.volumeMultiplier);
+  },
+
+  createNoiseBuffer: function(durationSec) {
+    const ctx = this.ctx;
+    const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    return buffer;
+  },
+
+  playHeartbeatPulse: function(intensity) {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    const out = this.getOutputNode();
+    if (!ctx || !out || ctx.state !== 'running') return;
+
+    const now = ctx.currentTime;
+    const baseGain = this.scaleGain(Math.min(0.36, 0.12 + intensity * 0.16), 0.95);
+
+    const osc1 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(66 + intensity * 16, now);
+    osc1.frequency.exponentialRampToValueAtTime(36, now + 0.11);
+    gain1.gain.setValueAtTime(0.001, now);
+    gain1.gain.linearRampToValueAtTime(baseGain, now + 0.018);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    osc1.connect(gain1);
+    gain1.connect(out);
+    osc1.start(now);
+    osc1.stop(now + 0.14);
+
+    const dubDelay = Math.max(0.115, 0.165 - intensity * 0.04);
+    const dubStart = now + dubDelay;
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(56 + intensity * 14, dubStart);
+    osc2.frequency.exponentialRampToValueAtTime(30, dubStart + 0.12);
+    gain2.gain.setValueAtTime(0.001, dubStart);
+    gain2.gain.linearRampToValueAtTime(baseGain * 0.82, dubStart + 0.018);
+    gain2.gain.exponentialRampToValueAtTime(0.001, dubStart + 0.14);
+    osc2.connect(gain2);
+    gain2.connect(out);
+    osc2.start(dubStart);
+    osc2.stop(dubStart + 0.15);
+  },
+
+  stopHeartbeatLoop: function() {
+    if (this.heartbeatTimer) {
+      clearTimeout(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  },
+
+  startHeartbeatLoop: function() {
+    this.stopHeartbeatLoop();
+    const self = this;
+
+    function tick() {
+      const hpDanger = state.playerHp <= 2 ? (state.playerHp === 1 ? 0.95 : 0.72) : 0;
+      const total = state.magazine.length;
+      const liveCount = state.magazine.filter(function(x) { return x; }).length;
+      const liveRatio = total > 0 ? liveCount / total : 0;
+      const tension = hpDanger + liveRatio * 0.25;
+      const intervalMs = state.playerHp <= 2
+        ? Math.max(330, Math.round(540 - tension * 170))
+        : Math.max(580, Math.round(980 - liveRatio * 240));
+
+      if (self.enabled && !state.gameOver && !state.busy && self.ctx && self.ctx.state === 'running') {
+        self.playHeartbeatPulse(tension);
+      }
+
+      self.heartbeatTimer = setTimeout(tick, intervalMs);
+    }
+
+    const firstDelay = state.playerHp <= 2 ? 360 : 650;
+    this.heartbeatTimer = setTimeout(tick, firstDelay);
+  },
+
+  playRack: function() {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    const out = this.getOutputNode();
+    if (!ctx || !out) return;
+
+    const now = ctx.currentTime;
+
+    const slide1 = ctx.createBufferSource();
+    slide1.buffer = this.createNoiseBuffer(0.09);
+    const filter1 = ctx.createBiquadFilter();
+    filter1.type = 'bandpass';
+    filter1.frequency.setValueAtTime(1400, now);
+    filter1.frequency.linearRampToValueAtTime(2300, now + 0.08);
+    filter1.Q.value = 3.2;
+    const g1 = ctx.createGain();
+    g1.gain.setValueAtTime(0.003, now);
+    g1.gain.linearRampToValueAtTime(this.scaleGain(0.22, 0.85), now + 0.02);
+    g1.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    slide1.connect(filter1);
+    filter1.connect(g1);
+    g1.connect(out);
+    slide1.start(now);
+    slide1.stop(now + 0.095);
+
+    const t2 = now + 0.12;
+    const slide2 = ctx.createBufferSource();
+    slide2.buffer = this.createNoiseBuffer(0.08);
+    const filter2 = ctx.createBiquadFilter();
+    filter2.type = 'bandpass';
+    filter2.frequency.setValueAtTime(2400, t2);
+    filter2.frequency.linearRampToValueAtTime(1250, t2 + 0.07);
+    filter2.Q.value = 3.5;
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.003, t2);
+    g2.gain.linearRampToValueAtTime(this.scaleGain(0.24, 0.88), t2 + 0.015);
+    g2.gain.exponentialRampToValueAtTime(0.001, t2 + 0.08);
+    slide2.connect(filter2);
+    filter2.connect(g2);
+    g2.connect(out);
+    slide2.start(t2);
+    slide2.stop(t2 + 0.085);
+
+    const t3 = now + 0.21;
+    const clickOsc = ctx.createOscillator();
+    const clickGain = ctx.createGain();
+    clickOsc.type = 'triangle';
+    clickOsc.frequency.setValueAtTime(920, t3);
+    clickOsc.frequency.exponentialRampToValueAtTime(340, t3 + 0.045);
+    clickGain.gain.setValueAtTime(this.scaleGain(0.2, 0.82), t3);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, t3 + 0.05);
+    clickOsc.connect(clickGain);
+    clickGain.connect(out);
+    clickOsc.start(t3);
+    clickOsc.stop(t3 + 0.055);
+  },
+
+  playLiveShot: function(isSawed) {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    const out = this.getOutputNode();
+    if (!ctx || !out) return;
+
+    const now = ctx.currentTime;
+    const dur = isSawed ? 0.52 : 0.42;
+
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(isSawed ? 155 : 135, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.24);
+    subGain.gain.setValueAtTime(this.scaleGain(0.7, 1.0), now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    sub.connect(subGain);
+    subGain.connect(out);
+    sub.start(now);
+    sub.stop(now + 0.29);
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.createNoiseBuffer(dur);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(isSawed ? 4600 : 3400, now);
+    lp.frequency.exponentialRampToValueAtTime(260, now + dur);
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(this.scaleGain(0.65, 1.0), now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(lp);
+    lp.connect(nGain);
+    nGain.connect(out);
+    noise.start(now);
+    noise.stop(now + dur + 0.02);
+  },
+
+  playBlankShot: function() {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    const out = this.getOutputNode();
+    if (!ctx || !out) return;
+
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1680, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.032);
+    gain.gain.setValueAtTime(this.scaleGain(0.18, 0.8), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.04);
+
+    const snap = ctx.createBufferSource();
+    snap.buffer = this.createNoiseBuffer(0.03);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(2200, now);
+    const sGain = ctx.createGain();
+    sGain.gain.setValueAtTime(this.scaleGain(0.14, 0.75), now);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+    snap.connect(hp);
+    hp.connect(sGain);
+    sGain.connect(out);
+    snap.start(now);
+    snap.stop(now + 0.035);
+  }
+};
+
+function toggleAudio() {
+  SFX.enabled = !SFX.enabled;
+  if (SFX.enabled) {
+    SFX.ensureContext();
+    SFX.startHeartbeatLoop();
+  } else {
+    if (SFX.masterGain) SFX.masterGain.gain.value = 0;
+    SFX.stopHeartbeatLoop();
+  }
+  const btn = document.getElementById("btnAudio");
+  if (btn) {
+    btn.textContent = SFX.enabled ? "🔊 音效：開 (3x)" : "🔇 音效：關";
+    btn.classList.toggle("muted", !SFX.enabled);
+  }
+}
+
+function log(msg, cls) {
+  const box = document.getElementById("logBox");
+  if (!box) return;
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.innerHTML = msg;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function triggerShake() {
+  const box = document.getElementById("gameBox");
+  if (!box) return;
+  box.classList.remove("shake");
+  void box.offsetWidth;
+  box.classList.add("shake");
+}
+
+function initGame() {
+  SFX.ensureContext();
+  state.round = 1;
+  state.gameOver = false;
+  state.pendingAdrenalineIndex = null;
+  document.getElementById("stealModal").classList.remove("active");
+  document.getElementById("logBox").innerHTML = "";
+  document.getElementById("btnRestart").style.display = "none";
+  document.getElementById("btnShootDealer").style.display = "block";
+  document.getElementById("btnShootSelf").style.display = "block";
+  SFX.startHeartbeatLoop();
+  startRound(1);
+}
+
+function startRound(roundNum) {
+  state.round = roundNum;
+  state.maxHp = roundNum === 1 ? 3 : (roundNum === 2 ? 4 : 6);
+  state.playerHp = state.maxHp;
+  state.dealerHp = state.maxHp;
+  state.playerItems = [];
+  state.dealerItems = [];
+  state.dealerCuffedTurns = 0;
+  state.playerCuffedTurns = 0;
+  state.sawActive = false;
+  state.turn = 'player';
+  log("=== 第 " + roundNum + " 局開始！雙方生命值：" + state.maxHp + " ===", "log-sys");
+  loadMagazine();
+}
+
+function loadMagazine() {
+  state.busy = true;
+  state.sawActive = false;
+  state.dealerKnownShell = null;
+  state.dealerCuffedTurns = 0;
+  state.playerCuffedTurns = 0;
+
+  let total;
+  let liveCount;
+  let blankCount;
+
+  if (state.round === 1) {
+    total = 3;
+    liveCount = Math.random() < 0.5 ? 1 : 2;
+    blankCount = total - liveCount;
+  } else {
+    total = Math.floor(Math.random() * 5) + 4;
+    liveCount = Math.max(1, Math.min(total - 1, Math.round(total * (0.35 + Math.random() * 0.3))));
+    blankCount = total - liveCount;
+  }
+
+  const shells = Array(liveCount).fill(true).concat(Array(blankCount).fill(false));
+  for (let i = shells.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = shells[i];
+    shells[i] = shells[j];
+    shells[j] = tmp;
+  }
+  state.magazine = shells.slice();
+  state.fullMagazine = shells.slice();
+
+  const itemCount = state.round === 1 ? 2 : (state.round === 2 ? 3 : 4);
+  for (let i = 0; i < itemCount; i++) {
+    if (state.playerItems.length < 8) state.playerItems.push(drawRandomItemKey());
+    if (state.dealerItems.length < 8) state.dealerItems.push(drawRandomItemKey());
+  }
+
+  const starterName = state.turn === 'player' ? "你" : "莊家";
+  log('裝填新彈匣：共 ' + total + ' 發（<span class="log-live">' + liveCount + ' 實彈</span> / <span class="log-blank">' + blankCount + ' 空包彈</span>），雙方獲得 ' + itemCount + ' 個道具。本輪由' + starterName + '先手。', "log-sys");
+  SFX.playRack();
+
+  renderUI(true);
+  document.getElementById("shellHint").textContent = "記住實彈與空包彈的數量！";
+
+  setTimeout(function() {
+    state.busy = false;
+    renderUI(false);
+    document.getElementById("shellHint").textContent = "剩餘子彈：" + state.magazine.length + " 發";
+    if (state.turn === 'dealer' && !state.gameOver) {
+      setTimeout(dealerTurn, 800);
+    }
+  }, 2200);
+}
+
+function syncFullMagazineAtCurrent(newVal) {
+  const firedCount = state.fullMagazine.length - state.magazine.length;
+  if (firedCount >= 0 && firedCount < state.fullMagazine.length) {
+    state.fullMagazine[firedCount] = newVal;
+  }
+}
+
+function renderUI(revealAll) {
+  document.getElementById("roundInfo").textContent = "第 " + state.round + " 局 | 生命上限: " + state.maxHp;
+
+  renderHp("playerHpBar", state.playerHp, state.maxHp, isHpHidden(state.playerHp));
+  renderHp("dealerHpBar", state.dealerHp, state.maxHp, isHpHidden(state.dealerHp));
+
+  document.getElementById("dealerCuff").style.display = state.dealerCuffedTurns > 0 ? "inline-block" : "none";
+  document.getElementById("playerCuff").style.display = state.playerCuffedTurns > 0 ? "inline-block" : "none";
+  document.getElementById("sawBadge").style.display = state.sawActive ? "inline-block" : "none";
+
+  const turnEl = document.getElementById("turnIndicator");
+  if (state.gameOver) {
+    turnEl.textContent = "遊戲結束";
+    turnEl.style.color = "#f59e0b";
+  } else if (state.turn === 'player') {
+    turnEl.textContent = "輪到你的回合";
+    turnEl.style.color = "#22c55e";
+  } else {
+    turnEl.textContent = "莊家思考中...";
+    turnEl.style.color = "#ef4444";
+  }
+
+  const shellsDiv = document.getElementById("shellsDisplay");
+  shellsDiv.innerHTML = "";
+  if (revealAll) {
+    const sorted = state.magazine.slice().sort(function(a, b) { return (b ? 1 : 0) - (a ? 1 : 0); });
+    for (let i = 0; i < sorted.length; i++) {
+      const s = document.createElement("div");
+      s.className = "shell " + (sorted[i] ? "live" : "blank");
+      shellsDiv.appendChild(s);
+    }
+  } else {
+    for (let i = 0; i < state.magazine.length; i++) {
+      const s = document.createElement("div");
+      s.className = "shell unknown";
+      shellsDiv.appendChild(s);
+    }
+    document.getElementById("shellHint").textContent = "彈匣剩餘：" + state.magazine.length + " 發";
+  }
+
+  renderItems("playerItems", state.playerItems, true);
+  renderItems("dealerItems", state.dealerItems, false);
+
+  const canAct = !state.busy && !state.gameOver && state.turn === 'player';
+  document.getElementById("btnShootDealer").disabled = !canAct;
+  document.getElementById("btnShootSelf").disabled = !canAct;
+}
+
+function renderHp(elId, hp, max, hideHp) {
+  const el = document.getElementById(elId);
+  el.innerHTML = "";
+  for (let i = 0; i < max; i++) {
+    const pip = document.createElement("div");
+    if (hideHp) {
+      pip.className = "hp-pip hidden-hp";
+      pip.textContent = "?";
+    } else {
+      pip.className = "hp-pip" + (i < hp ? " active" : "");
+    }
+    el.appendChild(pip);
+  }
+}
+
+function renderItems(elId, items, isPlayer) {
+  const el = document.getElementById(elId);
+  el.innerHTML = "";
+  for (let i = 0; i < 8; i++) {
+    const slot = document.createElement("div");
+    if (i < items.length) {
+      const key = items[i];
+      const def = ITEMS_DEF[key];
+      const locked = !isPlayer || state.busy || state.turn !== 'player' || state.gameOver;
+      slot.className = "item-slot" + (locked ? " disabled" : "");
+      slot.innerHTML = '<span class="item-icon">' + def.icon + '</span><span>' + def.name + '</span>';
+      if (isPlayer) {
+        (function(idx, itemDef) {
+          slot.onmouseenter = function() {
+            document.getElementById("itemDesc").textContent = itemDef.name + "：" + itemDef.desc;
+          };
+          slot.onclick = function() {
+            usePlayerItem(idx);
+          };
+        })(i, def);
+      }
+    } else {
+      slot.className = "item-slot empty";
+    }
+    el.appendChild(slot);
+  }
+}
+
+function hasStealableItem(targetItems) {
+  return targetItems.some(function(k) { return k !== 'adrenaline'; });
+}
+
+function openAdrenalineModal(adrenalineIdx) {
+  const choicesEl = document.getElementById("stealChoices");
+  choicesEl.innerHTML = "";
+  const indices = [];
+  for (let i = 0; i < state.dealerItems.length; i++) {
+    if (state.dealerItems[i] !== 'adrenaline') {
+      indices.push(i);
+    }
+  }
+  if (indices.length === 0) {
+    log("莊家沒有可偷取的道具（無法偷取腎上腺素）。", "log-sys");
+    return;
+  }
+
+  state.pendingAdrenalineIndex = adrenalineIdx;
+  state.busy = true;
+  renderUI(false);
+
+  for (let c = 0; c < indices.length; c++) {
+    const targetIdx = indices[c];
+    const key = state.dealerItems[targetIdx];
+    const def = ITEMS_DEF[key];
+    const btn = document.createElement("button");
+    btn.className = "steal-btn";
+    btn.innerHTML = '<span>' + def.icon + '</span><span>' + def.name + '</span>';
+    btn.onclick = function() {
+      confirmPlayerAdrenalineTarget(targetIdx);
+    };
+    choicesEl.appendChild(btn);
+  }
+
+  document.getElementById("stealModal").classList.add("active");
+}
+
+function cancelAdrenalineSelection() {
+  state.pendingAdrenalineIndex = null;
+  state.busy = false;
+  document.getElementById("stealModal").classList.remove("active");
+  renderUI(false);
+}
+
+function confirmPlayerAdrenalineTarget(targetDealerIdx) {
+  const adrIdx = state.pendingAdrenalineIndex;
+  state.pendingAdrenalineIndex = null;
+  document.getElementById("stealModal").classList.remove("active");
+  state.busy = false;
+
+  if (adrIdx === null || adrIdx < 0 || adrIdx >= state.playerItems.length) {
+    renderUI(false);
+    return;
+  }
+  if (targetDealerIdx < 0 || targetDealerIdx >= state.dealerItems.length) {
+    renderUI(false);
+    return;
+  }
+
+  const stolenKey = state.dealerItems[targetDealerIdx];
+  if (!stolenKey || stolenKey === 'adrenaline') {
+    log("無法偷取腎上腺素。", "log-sys");
+    renderUI(false);
+    return;
+  }
+
+  // 先移除腎上腺素，再檢查自己道具欄上限（8格）
+  state.playerItems.splice(adrIdx, 1);
+  if (state.playerItems.length >= 8) {
+    log("你的道具欄已滿（上限 8 個），無法放入偷取的道具。", "log-sys");
+    renderUI(false);
+    return;
+  }
+
+  state.dealerItems.splice(targetDealerIdx, 1);
+  state.playerItems.push(stolenKey);
+
+  const stolenDef = ITEMS_DEF[stolenKey];
+  log('💉 你使用了腎上腺素，指定拿取了莊家的【' + stolenDef.icon + ' ' + stolenDef.name + '】並放入道具欄。', "log-item");
+  renderUI(false);
+}
+
+function chooseDealerAdrenalineTarget() {
+  const liveCount = state.magazine.filter(function(x) { return x; }).length;
+  const total = state.magazine.length;
+  const probLive = state.dealerKnownShell !== null ? (state.dealerKnownShell ? 1 : 0) : (total > 0 ? liveCount / total : 0);
+
+  const priority = [];
+  if (state.dealerHp < state.maxHp && canHealHp(state.dealerHp)) priority.push('cig');
+  if (state.playerCuffedTurns === 0 && total >= 2) priority.push('cuffs');
+  if (!state.sawActive && probLive >= 0.65) priority.push('saw');
+  if (state.dealerKnownShell === false) priority.push('inverter');
+  if (state.dealerKnownShell === null && total > 1 && liveCount / total === 0.5) priority.push('beer');
+  if (state.dealerKnownShell === null && liveCount > 0 && liveCount < total) priority.push('glass');
+  if (state.dealerKnownShell === null && total > 1) priority.push('phone');
+  priority.push('cig', 'cuffs', 'saw', 'beer', 'glass', 'phone', 'inverter');
+
+  for (let p = 0; p < priority.length; p++) {
+    const key = priority[p];
+    const idx = state.playerItems.indexOf(key);
+    if (idx !== -1 && key !== 'adrenaline') {
+      return state.playerItems.splice(idx, 1)[0];
+    }
+  }
+
+  for (let i = 0; i < state.playerItems.length; i++) {
+    if (state.playerItems[i] !== 'adrenaline') {
+      return state.playerItems.splice(i, 1)[0];
+    }
+  }
+  return null;
+}
+
+function usePlayerItem(index) {
+  if (state.busy || state.turn !== 'player' || state.gameOver) return;
+  SFX.ensureContext();
+  SFX.startHeartbeatLoop();
+  const key = state.playerItems[index];
+
+  if (key === 'saw' && state.sawActive) {
+    log("槍管已經鋸短了！", "log-sys");
+    return;
+  }
+  if (key === 'cuffs' && state.dealerCuffedTurns > 0) {
+    log("莊家已經被手銬拷住了！", "log-sys");
+    return;
+  }
+  if (key === 'cig' && state.playerHp >= state.maxHp) {
+    log("你的生命值已滿，無法使用香菸。", "log-sys");
+    return;
+  }
+  if (key === 'adrenaline') {
+    if (!hasStealableItem(state.dealerItems)) {
+      log("莊家沒有可偷取的道具（無法偷取腎上腺素）。", "log-sys");
+      return;
+    }
+    openAdrenalineModal(index);
+    return;
+  }
+
+  state.playerItems.splice(index, 1);
+  applyItem('player', key);
+}
+
+function applyItem(user, key) {
+  const who = user === 'player' ? "你" : "莊家";
+  const opp = user === 'player' ? "莊家" : "你";
+  if (key === 'glass') {
+    const current = state.magazine[0];
+    if (user === 'player') {
+      const tag = current ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
+      log('🔍 你使用了放大鏡：當前彈膛內是 【' + tag + '】！', "log-item");
+    } else {
+      state.dealerKnownShell = current;
+      log("🔍 莊家使用了放大鏡偷看了彈膛...", "log-item");
+    }
+  } else if (key === 'saw') {
+    state.sawActive = true;
+    log("🪚 " + who + "鋸短了槍管！下一發實彈將造成 2 點傷害。", "log-item");
+  } else if (key === 'cig') {
+    const curHp = user === 'player' ? state.playerHp : state.dealerHp;
+    if (!canHealHp(curHp)) {
+      log("🚬 " + who + "抽了一根菸，但第 3 局自身血量 ≤ 2 點時無法回血！", "log-item");
+    } else {
+      if (user === 'player') state.playerHp = Math.min(state.maxHp, state.playerHp + 1);
+      else state.dealerHp = Math.min(state.maxHp, state.dealerHp + 1);
+      log("🚬 " + who + "抽了一根菸，回復 1 點生命值。", "log-item");
+    }
+  } else if (key === 'beer') {
+    const ejected = state.magazine.shift();
+    state.dealerKnownShell = null;
+    SFX.playRack();
+    const tag = ejected ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
+    log('🍺 ' + who + '喝下啤酒並拉動護木，退掉了一發 【' + tag + '】！', "log-item");
+    if (checkMagazineEmpty()) return;
+  } else if (key === 'cuffs') {
+    if (user === 'player') state.dealerCuffedTurns = 1;
+    else state.playerCuffedTurns = 1;
+    log("⛓️ " + who + "使用了手銬，對手下回合將被跳過！", "log-item");
+  } else if (key === 'phone') {
+    const remaining = state.magazine.length;
+    const totalFull = state.fullMagazine.length;
+    const firedCount = totalFull - remaining;
+    if (remaining > 0) {
+      const randRemIdx = Math.floor(Math.random() * remaining);
+      const totalShellNumber = firedCount + randRemIdx + 1;
+      const shellIsLive = state.magazine[randRemIdx];
+      if (user === 'player') {
+        const shellLabel = shellIsLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
+        log('📞 你拿起電話（僅你可見）：總彈藥 ' + totalFull + ' 發中的第 ' + totalShellNumber + ' 發是 【' + shellLabel + '】！', "log-item");
+      } else {
+        if (randRemIdx === 0) state.dealerKnownShell = shellIsLive;
+        log("📞 莊家拿起電話聽了一下...", "log-item");
+      }
+    }
+  } else if (key === 'inverter') {
+    if (state.magazine.length > 0) {
+      const flipped = !state.magazine[0];
+      state.magazine[0] = flipped;
+      syncFullMagazineAtCurrent(flipped);
+      if (state.dealerKnownShell !== null) {
+        state.dealerKnownShell = !state.dealerKnownShell;
+      }
+      SFX.playRack();
+      log("🔄 " + who + "使用了翻轉器，當前槍膛內的子彈已翻轉。", "log-item");
+    }
+  } else if (key === 'adrenaline') {
+    const ownItems = user === 'player' ? state.playerItems : state.dealerItems;
+    if (ownItems.length >= 8) {
+      log("💉 " + who + "想使用腎上腺素，但道具欄已滿（上限 8 個）。", "log-sys");
+    } else {
+      const stolenKey = chooseDealerAdrenalineTarget();
+      if (!stolenKey) {
+        log("💉 " + who + "使用了腎上腺素，但" + opp + "沒有可偷取的非腎上腺素道具。", "log-sys");
+      } else {
+        ownItems.push(stolenKey);
+        const stolenDef = ITEMS_DEF[stolenKey];
+        log("💉 " + who + "使用了腎上腺素，指定拿取了" + opp + "的【" + stolenDef.icon + " " + stolenDef.name + "】並放入道具欄。", "log-item");
+      }
+    }
+  }
+  renderUI(false);
+}
+
+function playerShoot(target) {
+  if (state.busy || state.turn !== 'player' || state.gameOver) return;
+  SFX.ensureContext();
+  SFX.startHeartbeatLoop();
+  fireShot('player', target);
+}
+
+function fireShot(shooter, target) {
+  state.busy = true;
+  renderUI(false);
+
+  const isLive = state.magazine.shift();
+  state.dealerKnownShell = null;
+  const wasSawed = state.sawActive;
+  const dmg = isLive ? (wasSawed ? 2 : 1) : 0;
+  state.sawActive = false;
+
+  const shooterName = shooter === 'player' ? "你" : "莊家";
+  const targetSelf = target === 'self';
+  const targetName = targetSelf ? shooterName : (shooter === 'player' ? "莊家" : "你");
+
+  const opponentHasCuff = shooter === 'player'
+    ? state.dealerCuffedTurns > 0
+    : state.playerCuffedTurns > 0;
+
+  setTimeout(function() {
+    if (isLive) {
+      SFX.playLiveShot(wasSawed);
+      triggerShake();
+      log('💥 砰！' + shooterName + '朝' + targetName + '開火 —— 是 <span class="log-live">實彈</span>！造成 ' + dmg + ' 點傷害！');
+      if (shooter === 'player') {
+        if (targetSelf) state.playerHp = Math.max(0, state.playerHp - dmg);
+        else state.dealerHp = Math.max(0, state.dealerHp - dmg);
+      } else {
+        if (targetSelf) state.dealerHp = Math.max(0, state.dealerHp - dmg);
+        else state.playerHp = Math.max(0, state.playerHp - dmg);
+      }
+    } else {
+      SFX.playBlankShot();
+      log('💨 喀嚓！' + shooterName + '朝' + targetName + '開火 —— 是 <span class="log-blank">空包彈</span>。');
+    }
+
+    renderUI(false);
+
+    if (state.playerHp <= 0 || state.dealerHp <= 0) {
+      handleRoundEnd();
+      return;
+    }
+
+    if (targetSelf && !isLive && !opponentHasCuff) {
+      state.turn = shooter;
+      log("✨ 朝自己射出空包彈，" + shooterName + "繼續行動！", "log-sys");
+    } else {
+      advanceTurnAfterAction(shooter);
+    }
+
+    if (checkMagazineEmpty()) return;
+
+    state.busy = false;
+    renderUI(false);
+    SFX.startHeartbeatLoop();
+
+    if (state.turn === 'dealer' && !state.gameOver) {
+      setTimeout(dealerTurn, 1000);
+    }
+  }, 600);
+}
+
+function advanceTurnAfterAction(shooter) {
+  if (shooter === 'player') {
+    if (state.dealerCuffedTurns > 0) {
+      state.dealerCuffedTurns -= 1;
+      state.turn = 'player';
+      log("⛓️ 莊家仍在手銬禁錮中，跳過其回合並解除手銬！依然是你的回合。", "log-sys");
+    } else {
+      state.turn = 'dealer';
+    }
+  } else {
+    if (state.playerCuffedTurns > 0) {
+      state.playerCuffedTurns -= 1;
+      state.turn = 'dealer';
+      log("⛓️ 你仍在手銬禁錮中，跳過你的回合並解除手銬！莊家繼續行動。", "log-sys");
+    } else {
+      state.turn = 'player';
+    }
+  }
+}
+
+function checkMagazineEmpty() {
+  if (state.magazine.length === 0) {
+    log("彈匣已空，準備重新裝填...", "log-sys");
+    setTimeout(loadMagazine, 1200);
+    return true;
+  }
+  return false;
+}
+
+function handleRoundEnd() {
+  state.busy = false;
+  if (state.playerHp <= 0) {
+    state.gameOver = true;
+    SFX.stopHeartbeatLoop();
+    log("💀 你的生命值歸零... 你輸掉了這場賭局。", "log-live");
+    showRestart();
+  } else if (state.dealerHp <= 0) {
+    if (state.round < 3) {
+      log("🏆 莊家倒下了！進入第 " + (state.round + 1) + " 局！", "log-item");
+      setTimeout(function() { startRound(state.round + 1); }, 1800);
+    } else {
+      state.gameOver = true;
+      SFX.stopHeartbeatLoop();
+      log("🎉 恭喜！你擊敗了莊家，贏得了整場《惡魔輪盤》！", "log-item");
+      showRestart();
+    }
+  }
+  renderUI(false);
+}
+
+function showRestart() {
+  document.getElementById("btnShootDealer").style.display = "none";
+  document.getElementById("btnShootSelf").style.display = "none";
+  document.getElementById("btnRestart").style.display = "block";
+}
+
+function dealerTurn() {
+  if (state.gameOver || state.turn !== 'dealer') return;
+  state.busy = true;
+  renderUI(false);
+
+  const liveCount = state.magazine.filter(function(x) { return x; }).length;
+  const total = state.magazine.length;
+
+  const cigIdx = state.dealerItems.indexOf('cig');
+  if (cigIdx !== -1 && state.dealerHp < state.maxHp && canHealHp(state.dealerHp)) {
+    state.dealerItems.splice(cigIdx, 1);
+    applyItem('dealer', 'cig');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const glassIdx = state.dealerItems.indexOf('glass');
+  if (glassIdx !== -1 && state.dealerKnownShell === null && liveCount > 0 && liveCount < total) {
+    state.dealerItems.splice(glassIdx, 1);
+    applyItem('dealer', 'glass');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const phoneIdx = state.dealerItems.indexOf('phone');
+  if (phoneIdx !== -1 && state.dealerKnownShell === null && total > 1) {
+    state.dealerItems.splice(phoneIdx, 1);
+    applyItem('dealer', 'phone');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const cuffIdx = state.dealerItems.indexOf('cuffs');
+  if (cuffIdx !== -1 && state.playerCuffedTurns === 0 && total >= 2) {
+    state.dealerItems.splice(cuffIdx, 1);
+    applyItem('dealer', 'cuffs');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const beerIdx = state.dealerItems.indexOf('beer');
+  if (beerIdx !== -1 && state.dealerKnownShell === null && total > 1 && liveCount / total === 0.5) {
+    state.dealerItems.splice(beerIdx, 1);
+    applyItem('dealer', 'beer');
+    if (state.magazine.length > 0) setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  const adrIdx = state.dealerItems.indexOf('adrenaline');
+  if (adrIdx !== -1 && state.dealerItems.length < 8 && hasStealableItem(state.playerItems)) {
+    state.dealerItems.splice(adrIdx, 1);
+    applyItem('dealer', 'adrenaline');
+    if (state.magazine.length > 0) setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  let probLive = state.dealerKnownShell !== null ? (state.dealerKnownShell ? 1 : 0) : (liveCount / total);
+
+  const invIdx = state.dealerItems.indexOf('inverter');
+  if (invIdx !== -1 && state.dealerKnownShell === false) {
+    state.dealerItems.splice(invIdx, 1);
+    applyItem('dealer', 'inverter');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  probLive = state.dealerKnownShell !== null ? (state.dealerKnownShell ? 1 : 0) : (liveCount / total);
+
+  const sawIdx = state.dealerItems.indexOf('saw');
+  if (sawIdx !== -1 && !state.sawActive && probLive >= 0.65) {
+    state.dealerItems.splice(sawIdx, 1);
+    applyItem('dealer', 'saw');
+    setTimeout(dealerTurn, 900);
+    return;
+  }
+
+  let target = 'player';
+  if (state.dealerKnownShell === true) {
+    target = 'player';
+  } else if (state.dealerKnownShell === false) {
+    target = 'self';
+  } else if (probLive < 0.5 && total > 1) {
+    target = 'self';
+  } else {
+    target = 'player';
+  }
+
+  fireShot('dealer', target);
+}
+
+initGame();
+</script>
+</body>
+</html>
