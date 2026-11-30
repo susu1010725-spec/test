@@ -509,7 +509,7 @@
   <div class="entity-zone">
     <div class="entity-header">
       <div class="entity-name">
-        <span>💀 莊家 (DEALER)</span>
+        <span>Loki</span>
         <span class="cuff-tag" id="dealerCuff">手銬束縛中</span>
       </div>
       <div class="hp-bar" id="dealerHpBar"></div>
@@ -529,7 +529,7 @@
   <div class="entity-zone">
     <div class="entity-header">
       <div class="entity-name">
-        <span>🧑 你 (PLAYER)</span>
+        <span>player</span>
         <span class="cuff-tag" id="playerCuff">手銬束縛中</span>
       </div>
       <div class="hp-bar" id="playerHpBar"></div>
@@ -1111,7 +1111,7 @@ function loadMagazine() {
     if (state.dealerItems.length < 8) state.dealerItems.push(drawRandomItemKey());
   }
 
-  const starterName = state.turn === 'player' ? "你" : "莊家";
+  const starterName = state.turn === 'player' ? "player" : "Loki";
   log('裝填新彈匣：共 ' + total + ' 發（<span class="log-live">' + liveCount + ' 實彈</span> / <span class="log-blank">' + blankCount + ' 空包彈</span>），雙方獲得 ' + itemCount + ' 個道具。本輪由' + starterName + '先手。', "log-sys");
   SFX.playRack();
 
@@ -1231,7 +1231,7 @@ function openAdrenalineModal(adrenalineIdx) {
     if (state.dealerItems[i] !== 'adrenaline') indices.push(i);
   }
   if (indices.length === 0) {
-    log("莊家沒有可偷取的道具。", "log-sys");
+    log("Loki沒有可偷取的道具。", "log-sys");
     return;
   }
 
@@ -1280,7 +1280,7 @@ function confirmPlayerAdrenalineTarget(targetDealerIdx) {
 
   state.playerItems.splice(adrIdx, 1);
   if (state.playerItems.length >= 8) {
-    log("你的道具欄已滿（上限 8 個），無法放入偷取的道具。", "log-sys");
+    log("player的道具欄已滿（上限 8 個），無法放入偷取的道具。", "log-sys");
     renderUI(false);
     return;
   }
@@ -1289,7 +1289,7 @@ function confirmPlayerAdrenalineTarget(targetDealerIdx) {
   state.playerItems.push(stolenKey);
 
   const stolenDef = ITEMS_DEF[stolenKey];
-  log('💉 你使用了腎上腺素，指定拿取了莊家的【' + stolenDef.name + '】並放入道具欄。', "log-item");
+  log('💉 player使用了腎上腺素，指定拿取了莊家的【' + stolenDef.name + '】並放入道具欄。', "log-item");
   renderUI(false);
 }
 
@@ -1316,16 +1316,16 @@ function usePlayerItem(index) {
     return;
   }
   if (key === 'cuffs' && (state.dealerCuffedTurns > 0 || state.playerUsedCuffsBeforeOppTurn)) {
-    log("莊家已經被手銬拷住了，或輪到對方回合前無法再次使用手銬！", "log-sys");
+    log("Loki已經被手銬拷住了，或輪到對方回合前無法再次使用手銬！", "log-sys");
     return;
   }
   if (key === 'cig' && state.playerHp >= state.maxHp) {
-    log("你的生命值已滿，無法使用香菸。", "log-sys");
+    log("player的生命值已滿，無法使用香菸。", "log-sys");
     return;
   }
   if (key === 'adrenaline') {
     if (!hasStealableItem(state.dealerItems)) {
-      log("莊家沒有可偷取的道具。", "log-sys");
+      log("Loki沒有可偷取的道具。", "log-sys");
       return;
     }
     openAdrenalineModal(index);
@@ -1334,7 +1334,7 @@ function usePlayerItem(index) {
 
   state.playerItems.splice(index, 1);
   // 玩家使用道具內容對莊家保密，不記錄至 dealer 觀察歷史
-  log("🧑 玩家使用了道具：" + ITEMS_DEF[key].name, "log-item");
+  log("玩家使用了道具：" + ITEMS_DEF[key].name, "log-item");
   applyItem('player', key);
 }
 
@@ -1347,10 +1347,10 @@ function applyItem(user, key) {
     const current = state.magazine[0];
     const tag = current.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
     if (user === 'player') {
-      log('🔍 你使用了放大鏡：當前子彈是 【' + tag + '】！', "log-item");
+      log('🔍 player使用了放大鏡：當前子彈是 【' + tag + '】！', "log-item");
     } else {
       state.dealerKnownShell = current.isLive;
-      log("🔍 莊家使用了道具...", "log-item"); // 莊家使用道具內容對玩家保密
+      log("🔍 Loki使用了道具...", "log-item"); // 莊家使用道具內容對玩家保密
     }
   } else if (key === 'saw') {
     state.sawActive = true;
@@ -1374,9 +1374,9 @@ function applyItem(user, key) {
     SFX.playRack();
     const tag = ejected.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
     if (user === 'player') {
-      log('🍺 你喝下啤酒並拉動護木，退掉了一發 【' + tag + '】', "log-item");
+      log('🍺 player喝下啤酒並拉動護木，退掉了一發 【' + tag + '】', "log-item");
     } else {
-      log('🍺 莊家使用了一個道具並拉動護木退掉了一發子彈！', "log-item"); // 莊家退彈動作可見但隱藏啤酒名稱
+      log('🍺 Loki使用了一個道具並拉動護木退掉了一發子彈！', "log-item"); // 莊家退彈動作可見但隱藏啤酒名稱
     }
     if (checkMagazineEmpty()) return;
   } else if (key === 'cuffs') {
@@ -1402,9 +1402,9 @@ function applyItem(user, key) {
       }
       if (user === 'player') {
         const shellLabel = chosen.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
-        log('📞 你拿起電話：原排序第 ' + chosen.origIndex + ' 發是 【' + shellLabel + '】！', "log-item");
+        log('📞 player拿起電話：原排序第 ' + chosen.origIndex + ' 發是 【' + shellLabel + '】！', "log-item");
       } else {
-        log('📞 莊家使用了一個道具聽取了某發子彈...', "log-item");
+        log('📞 Loki使用了一個道具聽取了某發子彈...', "log-item");
       }
     }
   } else if (key === 'inverter') {
@@ -1421,14 +1421,14 @@ function applyItem(user, key) {
     } else {
       const stolenKey = chooseDealerAdrenalineTarget();
       if (!stolenKey) {
-        log("💉 莊家使用了道具，但沒有符合條件的道具可偷。", "log-sys");
+        log("💉 Loki使用了道具，但沒有符合條件的道具可偷。", "log-sys");
       } else {
         ownItems.push(stolenKey);
         const stolenDef = ITEMS_DEF[stolenKey];
         if (user === 'player') {
-          log("💉 你使用了腎上腺素，拿取了莊家的【" + stolenDef.name + "】並放入道具欄。", "log-item");
+          log("💉 player使用了腎上腺素，拿取了Loki的【" + stolenDef.name + "】並放入道具欄。", "log-item");
         } else {
-          log("💉 莊家使用了道具，拿取了你的某個道具並放入道具欄。", "log-item"); // 不揭示莊家偷的是什麼道具名稱
+          log("💉 Loki使用了道具，拿取了你的某個道具並放入道具欄。", "log-item"); // 不揭示莊家偷的是什麼道具名稱
         }
       }
     }
@@ -1463,9 +1463,9 @@ function fireShot(shooter, target) {
   const dmg = isLive ? (wasSawed ? 2 : 1) : 0;
   state.sawActive = false;
 
-  const shooterName = shooter === 'player' ? "你" : "莊家";
+  const shooterName = shooter === 'player' ? "player" : "Loki";
   const targetSelf = target === 'self';
-  const targetName = targetSelf ? shooterName : (shooter === 'player' ? "莊家" : "你");
+  const targetName = targetSelf ? shooterName : (shooter === 'player' ? "Loki" : "player");
   const opponentHasCuff = shooter === 'player' ? state.dealerCuffedTurns > 0 : state.playerCuffedTurns > 0;
   const usedCuffsActive = shooter === 'player' ? state.playerUsedCuffsBeforeOppTurn : state.dealerUsedCuffsBeforeOppTurn;
 
@@ -1517,7 +1517,7 @@ function advanceTurnAfterAction(shooter) {
     if (state.dealerCuffedTurns > 0) {
       state.dealerCuffedTurns -= 1;
       state.turn = 'player';
-      log("⛓️ 莊家仍在手銬禁錮中，跳過其回合！依然是你的回合。", "log-sys");
+      log("⛓️ Loki仍在手銬禁錮中，跳過其回合！依然是你的回合。", "log-sys");
     } else {
       state.turn = 'dealer';
       state.playerUsedCuffsBeforeOppTurn = false;
@@ -1526,7 +1526,7 @@ function advanceTurnAfterAction(shooter) {
     if (state.playerCuffedTurns > 0) {
       state.playerCuffedTurns -= 1;
       state.turn = 'dealer';
-      log("⛓️ 你仍在手銬禁錮中，跳過你的回合！莊家繼續行動。", "log-sys");
+      log("⛓️ player仍在手銬禁錮中，跳過你的回合！莊家繼續行動。", "log-sys");
     } else {
       state.turn = 'player';
       state.dealerUsedCuffsBeforeOppTurn = false;
@@ -1548,16 +1548,16 @@ function handleRoundEnd() {
   if (state.playerHp <= 0) {
     state.gameOver = true;
     SFX.stopHeartbeatLoop();
-    log("💀 你的生命值歸零... 你輸掉了這場賭局。", "log-live");
+    log("💀 player的生命值歸零... 你輸掉了這場賭局。", "log-live");
     showRestart();
   } else if (state.dealerHp <= 0) {
     if (state.round < 3) {
-      log("🏆 莊家倒下了！進入第 " + (state.round + 1) + " 局！", "log-item");
+      log("🏆 Loki倒下了！進入第 " + (state.round + 1) + " 局！", "log-item");
       setTimeout(function() { startRound(state.round + 1); }, 1800);
     } else {
       state.gameOver = true;
       SFX.stopHeartbeatLoop();
-      log("🎉 恭喜！你擊敗了莊家，贏得了整場《惡魔輪盤》！", "log-item");
+      log("🎉 恭喜！你擊敗了Loki，贏得了整場《惡魔輪盤》！", "log-item");
       showRestart();
     }
   }
