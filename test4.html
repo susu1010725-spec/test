@@ -1347,7 +1347,7 @@ function applyItem(user, key) {
     const current = state.magazine[0];
     const tag = current.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
     if (user === 'player') {
-      log('🔍 你使用了放大鏡：當前未打出第一發（原排序第 ' + current.origIndex + ' 發）是 【' + tag + '】！', "log-item");
+      log('🔍 你使用了放大鏡：當前子彈是 【' + tag + '】！', "log-item");
     } else {
       state.dealerKnownShell = current.isLive;
       log("🔍 莊家使用了道具...", "log-item"); // 莊家使用道具內容對玩家保密
