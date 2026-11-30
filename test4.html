@@ -1374,7 +1374,7 @@ function applyItem(user, key) {
     SFX.playRack();
     const tag = ejected.isLive ? '<span class="log-live">實彈</span>' : '<span class="log-blank">空包彈</span>';
     if (user === 'player') {
-      log('🍺 你喝下啤酒並拉動護木，退掉了一發 【' + tag + '】（原排序第 ' + ejected.origIndex + ' 發）！', "log-item");
+      log('🍺 你喝下啤酒並拉動護木，退掉了一發 【' + tag + '】', "log-item");
     } else {
       log('🍺 莊家使用了一個道具並拉動護木退掉了一發子彈！', "log-item"); // 莊家退彈動作可見但隱藏啤酒名稱
     }
