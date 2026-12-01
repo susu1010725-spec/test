@@ -1316,7 +1316,7 @@ function usePlayerItem(index) {
     return;
   }
   if (key === 'cuffs' && (state.dealerCuffedTurns > 0 || state.playerUsedCuffsBeforeOppTurn)) {
-    log("Loki已經被手銬拷住了，或輪到對方回合前無法再次使用手銬！", "log-sys");
+    log("Loki已經被手銬拷住了，且在輪到對方回合前無法再次使用手銬！", "log-sys");
     return;
   }
   if (key === 'cig' && state.playerHp >= state.maxHp) {
@@ -1497,6 +1497,9 @@ function fireShot(shooter, target) {
       state.turn = shooter;
       log("✨ 朝自己射出空包彈，" + shooterName + "繼續行動！", "log-sys");
     } else {
+      if (targetSelf && !isLive && (opponentHasCuff || usedCuffsActive)) {
+        log("⛓️ 手銬效力期間內，朝自己射出空包彈不觸發額外獎勵回合。", "log-sys");
+      }
       advanceTurnAfterAction(shooter);
     }
 
@@ -1584,57 +1587,51 @@ function dealerTurn() {
     return;
   }
 
-  // 2. 莊家固定順序：先用放大鏡，再用電話
-  const glassIdx = state.dealerItems.indexOf('glass');
-  if (glassIdx !== -1 && state.dealerKnownShell === null && state.magazine.length > 0) {
-    state.dealerItems.splice(glassIdx, 1);
-    applyItem('dealer', 'glass');
-    setTimeout(dealerTurn, 900);
-    return;
-  }
+  // 計算當前剩餘實彈 (x - 已打出實彈) 與剩餘虛彈 (y - 已打出虛彈)
+  const initialLive = state.fullMagazine.filter(function(m) { return m.isLive; }).length;
+  const initialBlank = state.fullMagazine.length - initialLive;
+  const usedLive = initialLive - state.dealerKnownTotalLive;
+  const usedBlank = initialBlank - state.dealerKnownTotalBlank;
+  const remainingLive = Math.max(0, initialLive - usedLive);
+  const remainingBlank = Math.max(0, initialBlank - usedBlank);
 
-  const phoneIdx = state.dealerItems.indexOf('phone');
-  if (phoneIdx !== -1 && state.magazine.length > 0) {
-    const unrevealed = state.magazine.some(function(m) {
-      return state.phoneRevealedIndices.indexOf(m.origIndex) === -1;
-    });
-    if (unrevealed) {
-      state.dealerItems.splice(phoneIdx, 1);
-      applyItem('dealer', 'phone');
+  // 道具優先級：啤酒 (最高) -> 電話 -> 放大鏡
+  // 條件：(y - 已打出的虛彈) / (x - 已打出的實彈) >= 1
+  const conditionMet = remainingLive > 0 && (remainingBlank / remainingLive) >= 1;
+
+  if (conditionMet) {
+    // 1. 啤酒優先級最高
+    const beerIdx = state.dealerItems.indexOf('beer');
+    if (beerIdx !== -1 && state.magazine.length > 0) {
+      state.dealerItems.splice(beerIdx, 1);
+      applyItem('dealer', 'beer');
+      if (state.magazine.length === 0) return;
       setTimeout(dealerTurn, 900);
       return;
     }
-  }
 
-  // 3. 檢查反轉器 + 啤酒 Combo (確保能將已知實彈轉到當前第一發)
-  const inverterIdx = state.dealerItems.indexOf('inverter');
-  const beerIndices = [];
-  for (let i = 0; i < state.dealerItems.length; i++) {
-    if (state.dealerItems[i] === 'beer') beerIndices.push(i);
-  }
-
-  if (inverterIdx !== -1 && state.magazine.length > 1) {
-    let targetOrigIndex = -1;
-    for (let idx in state.dealerPhoneKnowledge) {
-      if (state.dealerPhoneKnowledge[idx] === true) {
-        targetOrigIndex = parseInt(idx);
-        break;
+    // 2. 電話次之
+    const phoneIdx = state.dealerItems.indexOf('phone');
+    if (phoneIdx !== -1 && state.magazine.length > 0) {
+      const unrevealed = state.magazine.some(function(m) {
+        return state.phoneRevealedIndices.indexOf(m.origIndex) === -1;
+      });
+      if (unrevealed) {
+        state.dealerItems.splice(phoneIdx, 1);
+        applyItem('dealer', 'phone');
+        setTimeout(dealerTurn, 900);
+        return;
       }
     }
 
-    if (targetOrigIndex !== -1) {
-      // 模擬反轉後的彈匣排列來計算需要消耗幾杯啤酒
-      const clonedMag = state.magazine.slice().reverse();
-      const foundPos = clonedMag.findIndex(function(m) { return m.origIndex === targetOrigIndex; });
-      if (foundPos !== -1 && foundPos <= beerIndices.length) {
-        for (let b = 0; b < foundPos; b++) {
-          const bIdx = state.dealerItems.indexOf('beer');
-          if (bIdx !== -1) state.dealerItems.splice(bIdx, 1);
-          applyItem('dealer', 'beer');
-          if (state.magazine.length === 0) return;
-        }
-        state.dealerItems.splice(state.dealerItems.indexOf('inverter'), 1);
-        applyItem('dealer', 'inverter');
+    // 3. 放大鏡再次，且如果電話已經出現在這一個子彈的話，放大鏡不會使用
+    const glassIdx = state.dealerItems.indexOf('glass');
+    if (glassIdx !== -1 && state.dealerKnownShell === null && state.magazine.length > 0) {
+      const currentBullet = state.magazine[0];
+      const phoneAlreadyRevealedThis = state.dealerPhoneKnowledge.hasOwnProperty(currentBullet.origIndex);
+      if (!phoneAlreadyRevealedThis) {
+        state.dealerItems.splice(glassIdx, 1);
+        applyItem('dealer', 'glass');
         setTimeout(dealerTurn, 900);
         return;
       }
@@ -1671,13 +1668,6 @@ function dealerTurn() {
 
   // 6. 手鋸
   const sawIdx = state.dealerItems.indexOf('saw');
-  const total = state.magazine.length;
-  const initialLive = state.fullMagazine.filter(function(m) { return m.isLive; }).length;
-  const initialBlank = state.fullMagazine.length - initialLive;
-  const usedLive = initialLive - state.dealerKnownTotalLive;
-  const usedBlank = initialBlank - state.dealerKnownTotalBlank;
-  const remainingLive = Math.max(0, initialLive - usedLive);
-  const remainingBlank = Math.max(0, initialBlank - usedBlank);
   const ratio = (remainingLive + remainingBlank > 0) ? (remainingLive / (remainingLive + remainingBlank)) : 0.5;
 
   if (sawIdx !== -1 && !state.sawActive && ratio >= 0.65) {
@@ -1688,15 +1678,12 @@ function dealerTurn() {
   }
 
   // 7. 目標判定核心：
-  // 第一評判標準：放大鏡或電話配合翻轉器/啤酒確定的當前彈藥虛實
-  // 如果電話給了非現在這發且無法用反轉器+啤酒轉到當前，則以 (x - 已打出實彈) / (y - 已打出虛彈) >= 0.5 決定射擊玩家或自己
   let target = 'player';
   if (state.dealerKnownShell === true) {
     target = 'player';
   } else if (state.dealerKnownShell === false) {
     target = 'self';
   } else {
-    // 計算剩餘比例 (remainingLive / remainingBlank) >= 0.5 或總體機率
     const liveBlankRatio = remainingBlank > 0 ? (remainingLive / remainingBlank) : 999;
     if (liveBlankRatio >= 0.5 || ratio >= 0.5) {
       target = 'player';
